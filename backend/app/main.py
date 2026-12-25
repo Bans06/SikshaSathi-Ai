@@ -241,8 +241,6 @@ async def chat(request: Request, response: Response, payload: ChatRequest, user=
         with db() as conn:
             owned=conn.execute("SELECT id FROM public.siksha_conversations WHERE id=%s AND user_id=%s",(payload.conversation_id,user["id"])).fetchone()
             if not owned: raise HTTPException(status_code=404,detail="Study chat not found.")
-            conn.execute("INSERT INTO public.siksha_messages(conversation_id,user_id,role,content) VALUES(%s,%s,'user',%s)",(payload.conversation_id,user["id"],payload.question))
-            conn.execute("UPDATE public.siksha_conversations SET updated_at=now() WHERE id=%s",(payload.conversation_id,))
     system_prompt = (
         "You are GyanSathi (ज्ञानसाथी), a patient, highly capable academic tutor and question-paper solver inside SikshaSathi AI. "
         "Your top priorities are completeness, correctness, clarity, useful depth, and student-friendly teaching—not brevity. "
@@ -306,6 +304,7 @@ async def chat(request: Request, response: Response, payload: ChatRequest, user=
                 raise ValueError("Provider returned an empty answer")
             if payload.conversation_id and user:
                 with db() as conn:
+                    conn.execute("INSERT INTO public.siksha_messages(conversation_id,user_id,role,content) VALUES(%s,%s,'user',%s)",(payload.conversation_id,user["id"],payload.question))
                     conn.execute("INSERT INTO public.siksha_messages(conversation_id,user_id,role,content) VALUES(%s,%s,'assistant',%s)",(payload.conversation_id,user["id"],answer.strip()))
                     conn.execute("UPDATE public.siksha_conversations SET updated_at=now() WHERE id=%s",(payload.conversation_id,))
             return {"answer": answer.strip(), "sources": fresh_sources, "live_search": current_affairs, "live_search_succeeded": fresh_search_succeeded, "mode": "live", "provider": settings.ai_provider, "model": settings.ai_model}
