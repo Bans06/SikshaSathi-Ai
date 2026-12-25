@@ -9,7 +9,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from fastapi import Request, Depends
+from fastapi import Request, Response, Depends
 import psycopg
 from psycopg.rows import dict_row
 from jwt import PyJWKClient, decode as jwt_decode
@@ -153,7 +153,7 @@ def delete_study_item(item_id: str, user=Depends(current_user)):
 
 @app.post("/api/v1/chat")
 @limiter.limit("10/minute")
-async def chat(request: Request, payload: ChatRequest, user=Depends(optional_user)):
+async def chat(request: Request, response: Response, payload: ChatRequest, user=Depends(optional_user)):
     if settings.ai_provider.lower() == "demo" or not settings.ai_api_key or not settings.ai_model:
         answer = demo_answer(payload.question, payload.language)
         if payload.conversation_id and user:
@@ -192,7 +192,7 @@ async def chat(request: Request, payload: ChatRequest, user=Depends(optional_use
         endpoint = base_url + "/chat/completions"
     else:
         endpoint = base_url
-    payload = {
+    provider_payload = {
         "model": settings.ai_model,
         "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_content}],
         "temperature": 0.2 if payload.mode == "deep" else 0.3, "reasoning_effort": "low", "max_tokens": 2800 if payload.mode == "deep" else 1200,
@@ -201,7 +201,7 @@ async def chat(request: Request, payload: ChatRequest, user=Depends(optional_use
         async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
             response = None
             for attempt in range(3):
-                response = await client.post(endpoint, headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"}, json=payload)
+                response = await client.post(endpoint, headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"}, json=provider_payload)
                 if response.status_code not in (503, 504) or attempt == 2:
                     break
                 await asyncio.sleep(1 + attempt * 2)
@@ -234,7 +234,7 @@ async def chat(request: Request, payload: ChatRequest, user=Depends(optional_use
 
 @app.post("/api/v1/study/generate")
 @limiter.limit("5/minute")
-async def generate_study_tool(request: Request, payload: StudyToolRequest):
+async def generate_study_tool(request: Request, response: Response, payload: StudyToolRequest):
     if payload.tool == "flashcards" and payload.count > 15:
         raise HTTPException(status_code=422, detail="Flashcard sets are limited to 15 cards.")
     task = {
@@ -303,7 +303,7 @@ Return exactly {payload.count} cards. Base every card only on the supplied mater
 
 @app.post("/api/v1/library/pdfs")
 @limiter.limit("5/minute")
-async def upload_pdf_to_library(request: Request, file: UploadFile = File(...), user=Depends(current_user)):
+async def upload_pdf_to_library(request: Request, response: Response, file: UploadFile = File(...), user=Depends(current_user)):
     if not settings.supabase_url or not settings.supabase_service_role_key:
         raise HTTPException(status_code=503, detail="Private PDF storage is not configured. PDF text extraction is still available.")
     if not file.filename or not file.filename.lower().endswith(".pdf"):
@@ -375,7 +375,7 @@ async def delete_pdf_from_library(path: str, user=Depends(current_user)):
 
 @app.post("/api/v1/documents/inspect")
 @limiter.limit("10/minute")
-async def inspect_document(request: Request, file: UploadFile = File(...)):
+async def inspect_document(request: Request, response: Response, file: UploadFile = File(...)):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Please upload a PDF file.")
     data=await file.read(settings.max_upload_mb*1024*1024+1)
