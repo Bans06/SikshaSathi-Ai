@@ -20,7 +20,8 @@
     "remark-math": "latest",
     "rehype-katex": "latest",
     "katex": "latest",
-    "@neon/auth": "latest"
+    "@neon/auth": "latest",
+    "mermaid": "latest"
   },
   "devDependencies": {
     "@types/react": "latest",
