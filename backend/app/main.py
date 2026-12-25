@@ -1,4 +1,5 @@
 from io import BytesIO
+import asyncio
 
 import httpx
 from fastapi import FastAPI, HTTPException, UploadFile, File
@@ -68,11 +69,16 @@ async def chat(request: ChatRequest):
     payload = {
         "model": settings.ai_model,
         "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_content}],
-        "temperature": 0.3, "reasoning_effort": "low",
+        "temperature": 0.3, "reasoning_effort": "low", "max_tokens": 1200,
     }
     try:
         async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
-            response = await client.post(endpoint, headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"}, json=payload)
+            response = None
+            for attempt in range(3):
+                response = await client.post(endpoint, headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"}, json=payload)
+                if response.status_code not in (503, 504) or attempt == 2:
+                    break
+                await asyncio.sleep(1 + attempt * 2)
             response.raise_for_status()
             data = response.json()
             answer = data["choices"][0]["message"]["content"]
@@ -87,6 +93,9 @@ async def chat(request: ChatRequest):
             detail = "AI provider rejected the API key. Check your server configuration."
         elif status == 429:
             detail = "AI provider rate limit or quota reached. Please wait or check your provider billing."
+        elif status in (503, 504):
+            detail = "The AI provider is temporarily overloaded or unavailable. The server retried; please try again shortly."
+            raise HTTPException(status_code=503, detail=detail) from exc
         else:
             detail = f"AI provider request failed (HTTP {status}). Check provider settings and try again."
         raise HTTPException(status_code=502, detail=detail) from exc
@@ -109,7 +118,7 @@ async def generate_study_tool(request: StudyToolRequest):
         endpoint += "/chat/completions"
     try:
         async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
-            response = await client.post(endpoint, headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"}, json={"model": settings.ai_model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "temperature": 0.3, "reasoning_effort": "low"})
+            response = await client.post(endpoint, headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"}, json={"model": settings.ai_model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "temperature": 0.3, "reasoning_effort": "low", "max_tokens": 1800})
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
             if not isinstance(content, str) or not content.strip():
