@@ -1,5 +1,12 @@
 from io import BytesIO
+from PIL import Image
 import asyncio
+import uuid
+import hashlib
+import re
+import boto3
+from botocore.client import Config as S3Config
+from fastapi.responses import StreamingResponse
 
 import httpx
 from fastapi import FastAPI, HTTPException, UploadFile, File
@@ -245,7 +252,7 @@ async def generate_study_tool(request: StudyToolRequest):
         raise HTTPException(status_code=502, detail="Could not generate study content.") from exc
 
 @app.post("/api/v1/documents/inspect")
-async def inspect_document(file: UploadFile = File(...)):
+async def inspect_document(file: UploadFile = File(...), user=Depends(optional_user)):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Please upload a PDF file.")
     data = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
@@ -256,24 +263,87 @@ async def inspect_document(file: UploadFile = File(...)):
         reader = PdfReader(BytesIO(data))
         extracted_pages = []
         for i, page in enumerate(reader.pages):
-            text = (page.extract_text() or "").strip()
-            if text:
-                extracted_pages.append(f"[Page {i + 1}]\n{text}")
-        document_text = "\n\n".join(extracted_pages)[:settings.max_document_chars]
-        if not document_text:
-            raise HTTPException(status_code=422, detail="No selectable text found. This may be a scanned PDF; OCR is not available yet.")
-        return {
-            "filename": file.filename,
-            "pages": len(reader.pages),
-            "text_characters": len(document_text),
-            "document_text": document_text,
-            "status": "text_extracted",
-            "note": "Text is extracted in memory for this session only. The file is not stored on the server.",
-        }
+            page_text = (page.extract_text() or "").strip()
+            if page_text:
+                extracted_pages.append(f"[Page {i + 1}]\\n{page_text}")
+        document_text = "\\n\\n".join(extracted_pages)[:settings.max_document_chars]
+        ocr_pages = 0
+        if not document_text.strip():
+            try:
+                import fitz
+                import pytesseract
+                pdf = fitz.open(stream=data, filetype="pdf")
+                ocr_parts = []
+                for i, page in enumerate(pdf):
+                    pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+                    image = Image.open(BytesIO(pix.tobytes("png")))
+                    page_text = pytesseract.image_to_string(image).strip()
+                    if page_text:
+                        ocr_parts.append(f"[Page {i + 1} · OCR]\\n{page_text}")
+                        ocr_pages += 1
+                document_text = "\\n\\n".join(ocr_parts)[:settings.max_document_chars]
+            except ImportError as exc:
+                raise HTTPException(status_code=503, detail="OCR dependencies are not installed. Install PyMuPDF, Pillow, pytesseract and Tesseract OCR.") from exc
+            except Exception as exc:
+                raise HTTPException(status_code=422, detail="OCR could not read this scanned PDF. Try a clearer scan.") from exc
+        if not document_text.strip():
+            raise HTTPException(status_code=422, detail="No readable text found. Please upload a clearer PDF.")
+        return {"filename": file.filename, "pages": len(reader.pages), "text_characters": len(document_text), "document_text": document_text, "status": "ocr_extracted" if ocr_pages else "text_extracted", "ocr_pages": ocr_pages, "note": "Scanned pages are OCR-processed when selectable text is absent. Use the student library endpoint to save the original PDF persistently."}
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=400, detail="Could not read this PDF. Check that it is a valid, text-based PDF.") from exc
+        raise HTTPException(status_code=400, detail="Could not read this PDF. Check that it is a valid PDF.") from exc
+
+def s3_client():
+    if not settings.s3_bucket or not settings.s3_access_key or not settings.s3_secret_key:
+        raise HTTPException(status_code=503, detail="Configure S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY for private persistent PDF storage.")
+    return boto3.client("s3", endpoint_url=settings.s3_endpoint_url or None, aws_access_key_id=settings.s3_access_key, aws_secret_access_key=settings.s3_secret_key, region_name=settings.s3_region, config=S3Config(signature_version="s3v4"))
+
+@app.post("/api/v1/library/pdfs")
+async def store_original_pdf(file: UploadFile = File(...), user=Depends(current_user)):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=415, detail="Only PDF files are accepted.")
+    data=await file.read(settings.max_upload_mb*1024*1024+1)
+    if len(data)>settings.max_upload_mb*1024*1024:
+        raise HTTPException(status_code=413,detail=f"File exceeds {settings.max_upload_mb} MB limit.")
+    try:
+        from pypdf import PdfReader
+        PdfReader(BytesIO(data))
+    except Exception as exc:
+        raise HTTPException(status_code=400,detail="This does not appear to be a valid PDF.") from exc
+    file_id=str(uuid.uuid4())
+    key=f"students/{user['id']}/pdfs/{file_id}.pdf"
+    digest=hashlib.sha256(data).hexdigest()
+    try:
+        s3_client().put_object(Bucket=settings.s3_bucket,Key=key,Body=data,ContentType="application/pdf",Metadata={"original-filename":re.sub(r'[^a-zA-Z0-9._-]','_',file.filename)[:120],"sha256":digest})
+        with db() as conn:
+            conn.execute("""CREATE TABLE IF NOT EXISTS public.siksha_pdf_files (id UUID PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, object_key TEXT NOT NULL UNIQUE, size_bytes BIGINT NOT NULL, sha256 TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
+            row=conn.execute("INSERT INTO public.siksha_pdf_files(id,user_id,title,object_key,size_bytes,sha256) VALUES(%s,%s,%s,%s,%s,%s) RETURNING id,title,size_bytes,sha256,created_at",(file_id,user["id"],file.filename[:240],key,len(data),digest)).fetchone()
+        return dict(row)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503,detail="PDF storage failed. Check backend S3-compatible storage credentials and bucket.") from exc
+
+@app.get("/api/v1/library/pdfs")
+def list_original_pdfs(user=Depends(current_user)):
+    with db() as conn:
+        conn.execute("""CREATE TABLE IF NOT EXISTS public.siksha_pdf_files (id UUID PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, object_key TEXT NOT NULL UNIQUE, size_bytes BIGINT NOT NULL, sha256 TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
+        rows=conn.execute("SELECT id,title,size_bytes,sha256,created_at FROM public.siksha_pdf_files WHERE user_id=%s ORDER BY created_at DESC LIMIT 100",(user["id"],)).fetchall()
+    return {"items":[dict(r) for r in rows]}
+
+@app.get("/api/v1/library/pdfs/{file_id}/download")
+def download_original_pdf(file_id: str,user=Depends(current_user)):
+    with db() as conn:
+        row=conn.execute("SELECT title,object_key FROM public.siksha_pdf_files WHERE id=%s AND user_id=%s",(file_id,user["id"])).fetchone()
+    if not row: raise HTTPException(status_code=404,detail="PDF not found in your library.")
+    try:
+        obj=s3_client().get_object(Bucket=settings.s3_bucket,Key=row["object_key"])
+        safe_name=re.sub(r"[^a-zA-Z0-9._-]","_",row["title"])
+        return StreamingResponse(obj["Body"],media_type="application/pdf",headers={"Content-Disposition":f'attachment; filename="{safe_name}"'})
+    except Exception as exc:
+        raise HTTPException(status_code=503,detail="Could not retrieve your saved PDF.") from exc
+
 @app.get("/health")
 def health():
     return {"status": "ok", "app": "SikshaSathi AI", "version": app.version}
