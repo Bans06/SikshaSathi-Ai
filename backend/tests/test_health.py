@@ -33,7 +33,7 @@ def test_chat_live_provider(monkeypatch):
     monkeypatch.setattr(main.settings, "ai_provider", "openai-compatible")
     monkeypatch.setattr(main.settings, "ai_api_key", "test-key")
     monkeypatch.setattr(main.settings, "ai_model", "test-model")
-    fake_response = httpx.Response(200, json={"choices": [{"message": {"content": "TCP is a reliable transport protocol."}}]})
+    fake_response = httpx.Response(200, request=httpx.Request("POST", "https://example.test"), json={"choices": [{"message": {"content": "TCP is a reliable transport protocol."}}]})
     class FakeClient:
         def __init__(self, *args, **kwargs): pass
         async def __aenter__(self): return self
