@@ -30,7 +30,7 @@ class StudyToolRequest(BaseModel):
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=8000)
     conversation_id: str | None = None
-    mode: str = Field(default='quick', pattern='^(quick|deep)
+    mode: str = Field(default='quick', pattern='^(quick|deep)$')
     language: str = Field(default="en", pattern="^(en|ne)$")
     document_text: str | None = Field(default=None, max_length=24000)
 
