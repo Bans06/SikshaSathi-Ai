@@ -154,3 +154,8 @@ def test_pdf_delete_rejects_another_students_path():
         assert response.status_code == 403
     finally:
         main.app.dependency_overrides.pop(main.current_user, None)
+
+
+def test_pdf_inspection_rejects_non_pdf_payload():
+    response = client.post("/api/v1/documents/inspect", files={"file": ("notes.pdf", b"not a PDF document", "application/pdf")})
+    assert response.status_code == 415
