@@ -141,6 +141,6 @@ def test_pdf_library_upload_is_owner_scoped_and_uses_private_storage(monkeypatch
 
 
 def test_cors_allows_authenticated_delete_preflight():
-    response = client.options("/api/v1/history/conversations/test-id", headers={"Origin": "https://sikshasathi-ai.onrender.com", "Access-Control-Request-Method": "DELETE"})
+    response = client.options("/api/v1/history/conversations/test-id", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "DELETE"})
     assert response.status_code == 200
     assert "DELETE" in response.headers.get("access-control-allow-methods", "")
