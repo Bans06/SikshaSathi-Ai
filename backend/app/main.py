@@ -1,4 +1,5 @@
 from io import BytesIO
+import json
 from PIL import Image
 import asyncio
 import uuid
@@ -223,7 +224,9 @@ async def chat(request: ChatRequest, user=Depends(optional_user)):
 async def generate_study_tool(request: StudyToolRequest):
     task = {
         "summary": "make a concise structured summary with key concepts and definitions",
-        "quiz": f"create {request.count} multiple-choice questions with 4 options, answer key and explanations",
+        "quiz": f"""Create exactly {request.count} multiple-choice questions. Return ONLY valid JSON, no Markdown fences, in this exact shape:
+{{"quiz":[{{"question":"Question text","options":["Option A","Option B","Option C","Option D"],"answer":0,"explanation":"Explain why the correct option is right."}}]}}
+The answer must be a zero-based integer from 0 to 3. Every question must have exactly four options and one correct answer. Base questions only on supplied material.""",
         "flashcards": f"create {request.count} revision flashcards in Question and Answer format",
     }[request.tool]
     if settings.ai_provider.lower() == "demo" or not settings.ai_api_key or not settings.ai_model:
@@ -240,6 +243,23 @@ async def generate_study_tool(request: StudyToolRequest):
             content = response.json()["choices"][0]["message"]["content"]
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("Empty provider response")
+            if request.tool == "quiz":
+                cleaned = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content.strip(), flags=re.IGNORECASE)
+                parsed = json.loads(cleaned)
+                quiz = parsed.get("quiz", parsed) if isinstance(parsed, dict) else parsed
+                if not isinstance(quiz, list) or len(quiz) < 3:
+                    raise ValueError("Quiz response has an invalid question list")
+                normalized = []
+                for item in quiz[:request.count]:
+                    if not isinstance(item, dict) or not isinstance(item.get("question"), str):
+                        raise ValueError("Invalid quiz question")
+                    options, answer = item.get("options"), item.get("answer")
+                    if not isinstance(options, list) or len(options) != 4 or not all(isinstance(x, str) for x in options):
+                        raise ValueError("Each question must have four options")
+                    if not isinstance(answer, int) or answer < 0 or answer > 3:
+                        raise ValueError("Answer index must be between 0 and 3")
+                    normalized.append({"question": item["question"], "options": options, "answer": answer, "explanation": str(item.get("explanation") or "Review the relevant section of your study material.")})
+                return {"quiz": normalized, "content": json.dumps({"quiz": normalized}, ensure_ascii=False), "mode": "live", "tool": request.tool, "model": settings.ai_model}
             return {"content": content.strip(), "mode": "live", "tool": request.tool, "model": settings.ai_model}
     except httpx.TimeoutException as exc:
         raise HTTPException(status_code=504, detail="AI provider timed out. Please try again.") from exc
