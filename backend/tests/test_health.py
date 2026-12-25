@@ -202,3 +202,70 @@ def test_chat_rate_limit_returns_429():
         assert "retry-after" in responses[10].headers
     finally:
         main.limiter.reset()
+
+
+
+def _make_neon_test_request(token):
+    from starlette.requests import Request
+    return Request({
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+        "method": "GET", "scheme": "http", "path": "/protected",
+        "raw_path": b"/protected", "query_string": b"",
+        "headers": [(b"authorization", f"Bearer {token}".encode())],
+        "client": ("127.0.0.1", 12345), "server": ("testserver", 80),
+    })
+
+
+def _signed_neon_test_token(private_key, issuer, audience):
+    import time
+    import jwt
+    return jwt.encode(
+        {"sub": "student-123", "email": "student@example.test",
+         "iss": issuer, "aud": audience, "iat": int(time.time()),
+         "exp": int(time.time()) + 300},
+        private_key, algorithm="EdDSA",
+    )
+
+
+def test_neon_auth_accepts_valid_issuer_and_audience(monkeypatch):
+    import app.main as main
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    private_key = Ed25519PrivateKey.generate()
+    issuer = "https://example.neon.tech"
+    monkeypatch.setattr(main.settings, "neon_auth_jwks_url", issuer + "/neondb/auth/.well-known/jwks.json")
+    monkeypatch.setattr(main.settings, "neon_auth_issuer", issuer)
+    monkeypatch.setattr(main.settings, "neon_auth_audience", "")
+    class SigningKey:
+        key = private_key.public_key()
+    class FakeJwks:
+        def get_signing_key_from_jwt(self, token): return SigningKey()
+    monkeypatch.setattr(main, "jwks_client", lambda: FakeJwks())
+    token = _signed_neon_test_token(private_key, issuer, issuer)
+    user = main.current_user(_make_neon_test_request(token))
+    assert user["id"] == "student-123"
+    assert user["email"] == "student@example.test"
+
+
+import pytest
+
+
+@pytest.mark.parametrize("claim,value", [("iss", "https://attacker.example"), ("aud", "https://attacker.example")])
+def test_neon_auth_rejects_wrong_issuer_or_audience(monkeypatch, claim, value):
+    import app.main as main
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    private_key = Ed25519PrivateKey.generate()
+    issuer = "https://example.neon.tech"
+    monkeypatch.setattr(main.settings, "neon_auth_jwks_url", issuer + "/neondb/auth/.well-known/jwks.json")
+    monkeypatch.setattr(main.settings, "neon_auth_issuer", issuer)
+    monkeypatch.setattr(main.settings, "neon_auth_audience", "")
+    class SigningKey:
+        key = private_key.public_key()
+    class FakeJwks:
+        def get_signing_key_from_jwt(self, token): return SigningKey()
+    monkeypatch.setattr(main, "jwks_client", lambda: FakeJwks())
+    claims = {"iss": issuer, "aud": issuer}
+    claims[claim] = value
+    token = _signed_neon_test_token(private_key, claims["iss"], claims["aud"])
+    with pytest.raises(main.HTTPException) as exc:
+        main.current_user(_make_neon_test_request(token))
+    assert exc.value.status_code == 401
