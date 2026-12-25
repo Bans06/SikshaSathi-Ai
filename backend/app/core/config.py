@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     rate_limit_storage_uri: str = "memory://"
     database_url: str = ""
     neon_auth_jwks_url: str = ""
+    neon_auth_issuer: str = ""
+    neon_auth_audience: str = ""
     max_upload_mb: int = 20
     max_document_chars: int = 80000
     supabase_url: str = ""
