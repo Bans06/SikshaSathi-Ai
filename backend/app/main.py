@@ -23,7 +23,7 @@ app.add_middleware(
 
 class StudyToolRequest(BaseModel):
     tool: str = Field(pattern="^(summary|quiz|flashcards)$")
-    material: str = Field(min_length=20, max_length=24000)
+    material: str = Field(min_length=20, max_length=80000)
     language: str = Field(default="en", pattern="^(en|ne)$")
     count: int = Field(default=5, ge=3, le=15)
 
@@ -32,7 +32,7 @@ class ChatRequest(BaseModel):
     conversation_id: str | None = None
     mode: str = Field(default='quick', pattern='^(quick|deep)$')
     language: str = Field(default="en", pattern="^(en|ne)$")
-    document_text: str | None = Field(default=None, max_length=24000)
+    document_text: str | None = Field(default=None, max_length=80000)
 
 @app.get("/health")
 def health():
