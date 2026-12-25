@@ -30,7 +30,7 @@ class StudyToolRequest(BaseModel):
     tool: str = Field(pattern="^(summary|quiz|flashcards)$")
     material: str = Field(min_length=20, max_length=80000)
     language: str = Field(default="en", pattern="^(en|ne)$")
-    count: int = Field(default=5, ge=3, le=15)
+    count: int = Field(default=5, ge=3, le=50)
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=8000)
@@ -227,6 +227,8 @@ async def chat(request: ChatRequest, user=Depends(optional_user)):
 
 @app.post("/api/v1/study/generate")
 async def generate_study_tool(request: StudyToolRequest):
+    if request.tool == "flashcards" and request.count > 15:
+        raise HTTPException(status_code=422, detail="Flashcard sets are limited to 15 cards.")
     task = {
         "summary": "make a concise structured summary with key concepts and definitions",
         "quiz": f"""Create exactly {request.count} multiple-choice questions. Return ONLY valid JSON, no Markdown fences, in this exact shape:
@@ -245,7 +247,7 @@ Return exactly {request.count} cards. Base every card only on the supplied mater
         endpoint += "/chat/completions"
     try:
         async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
-            response = await client.post(endpoint, headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"}, json={"model": settings.ai_model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "temperature": 0.3, "reasoning_effort": "low", "max_tokens": 1800})
+            response = await client.post(endpoint, headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"}, json={"model": settings.ai_model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "temperature": 0.3, "reasoning_effort": "low", "max_tokens": 8000 if request.tool == "quiz" else 1800})
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
             if not isinstance(content, str) or not content.strip():
