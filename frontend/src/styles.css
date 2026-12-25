@@ -305,3 +305,5 @@ header{backdrop-filter:blur(14px);position:sticky;top:0;z-index:8}
 .live-sources a:hover{text-decoration:underline}
 .live-sources a small{flex:none;color:#8389a0;font-size:10px;text-align:right;max-width:130px}
 @media(max-width:600px){.live-sources a{flex-direction:column;gap:3px}.live-sources a small{text-align:left;max-width:100%}}
+
+.history-row>button:first-child small{display:block;font-size:9px;color:#9299ad;margin-top:4px;font-weight:400}.recent-chat-head{display:flex;align-items:center;gap:5px}.recent-chat-head .history-toggle{flex:1}.history-refresh{border:1px solid #e5e7f1;background:#fff;color:#696f87;border-radius:9px;padding:9px 11px;cursor:pointer}.history-refresh:hover{background:#f1efff;color:#6c5ce7}
