@@ -296,3 +296,12 @@ header{backdrop-filter:blur(14px);position:sticky;top:0;z-index:8}
 .message-voice-controls button{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #e4e6f1;border-radius:9px;background:#fff;color:#686f86;font-size:11px;font-weight:650}
 .message-voice-controls button:hover{background:#f3f1ff;border-color:#d9d3ff;color:#625bd2}
 @media(max-width:760px){.message-voice-controls button{font-size:12px;padding:9px 11px}}
+
+
+/* Clearly visible clickable references returned by current-affairs retrieval */
+.live-sources{display:grid;gap:8px;margin:14px 0 2px;padding:14px 16px;background:#f7f6ff;border:1px solid #e5e1ff;border-radius:13px}
+.live-sources>b{font-size:12px;color:#5c55b5;letter-spacing:.2px}
+.live-sources a{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 0;border-top:1px solid #e8e5f7;color:#514ba8;text-decoration:none;font-size:12px;line-height:1.5}
+.live-sources a:hover{text-decoration:underline}
+.live-sources a small{flex:none;color:#8389a0;font-size:10px;text-align:right;max-width:130px}
+@media(max-width:600px){.live-sources a{flex-direction:column;gap:3px}.live-sources a small{text-align:left;max-width:100%}}
