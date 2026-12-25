@@ -1,14 +1,17 @@
 # SikshaSathi AI (शिक्षा साथी AI)
 **Your Intelligent Learning Companion — सिकाइको साथी, सफलताको आधार।**
 
-A bilingual English + Nepali AI study workspace designed for students. This repository includes a responsive dashboard, FastAPI service, configurable OpenAI-compatible chat, PDF text extraction and session-only document context, Docker setup, and CI workflow. Live chat, PDF text extraction, interactive AI summary/quiz/flashcard generation (provider required), and demo-mode safeguards are implemented. Persistent accounts/library, retrieval with reliable source citations, progress tracking and production deployment remain planned.
+A bilingual English + Nepali AI study workspace designed for students. This repository includes a responsive dashboard, FastAPI service, configurable OpenAI-compatible chat, PDF text extraction and student authentication, PostgreSQL-backed chat and study history, PDF text extraction with saved extracted study text, Docker setup, and CI workflow. Live chat, PDF context, AI summary/quiz/flashcard generation (provider required), searchable chat history, responsive chat UI, Mermaid diagram rendering, and demo-mode safeguards are implemented.
 
 ## Current features
 - Responsive student-friendly dashboard and English/Nepali UI toggle
 - Chat endpoint with a configurable OpenAI-compatible provider (server-side key) and clearly labeled demo fallback
 - AI tutoring system prompt designed for clear student explanations and English/Nepali replies
-- PDF upload with type/size checks, text extraction and optional attachment as context for chat
+- PDF upload with type/size checks, text extraction, optional chat context, and authenticated saving of extracted PDF text to study history (original PDF binary storage requires Supabase bucket credentials)
 - AI study tool endpoint and interactive dashboard panels for summaries, MCQ quizzes and flashcards (live provider required; demo mode clearly labeled)
+- Neon Auth student accounts and owner-scoped PostgreSQL chat/study history
+- Search and delete saved conversations; reopen prior chat sessions
+- Responsive student dashboard/chat, math/science deep mode, Markdown/LaTeX rendering, Mermaid diagram display
 - Provider timeout, invalid-key, quota/rate-limit and malformed-response handling
 - FastAPI health endpoint, API overview and request validation
 - Dockerfiles, Docker Compose and GitHub Actions build/test workflow
@@ -19,7 +22,7 @@ A bilingual English + Nepali AI study workspace designed for students. This repo
 - PDF: pypdf
 - CI: GitHub Actions
 - Local containers: Docker Compose
-- Planned: PostgreSQL + pgvector, page-cited retrieval, secure auth, persistent library and progress
+- Planned: page-cited retrieval, original PDF binary storage, learning analytics/progress tracking, interactive quiz grading and production abuse protection
 
 ## Run locally
 ### API
@@ -66,8 +69,8 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Next milestones: persistent study librar
 ## Safety and privacy
 - Never commit real API keys or credentials.
 - The provider key is used only by the backend; do not expose it in frontend config.
-- Uploaded PDF content is extracted in memory and is not persisted by this API.
+- Uploaded PDF text can be saved to a student's authenticated study history in PostgreSQL; original PDF files are not stored unless private Supabase Storage is configured.
 - Do not upload sensitive or confidential study files to an unverified deployment.
-- Scanned PDFs require OCR, which is not yet included.
+- Scanned PDFs require OCR, which is not yet included in the live deployment.
 - Answers based on document context do not yet include verified page-level citations.
 - Production privacy, access controls, abuse protection, quotas and data deletion are required before public launch.
