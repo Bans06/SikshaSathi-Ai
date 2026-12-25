@@ -50,8 +50,9 @@ def api_info():
     return {
         "message": "SikshaSathi AI API is ready",
         "docs": "/docs",
-        "features": ["chat", "pdf-text-extraction", "document-context"],
-        "ai_mode": "live" if settings.ai_provider != "demo" and settings.ai_api_key and settings.ai_model else "demo",
+        "features": ["chat", "study-tools", "pdf-text-extraction", "scanned-pdf-ocr", "student-history"],
+        "ai_mode": "live" if settings.ai_provider.lower() != "demo" and settings.ai_api_key and settings.ai_model else "demo",
+        "private_pdf_storage": bool(settings.supabase_url and settings.supabase_service_role_key),
     }
 
 def demo_answer(question: str, language: str) -> str:
@@ -337,6 +338,25 @@ async def get_pdf_signed_url(path: str, user=Depends(current_user)):
         raise HTTPException(status_code=404, detail="The original PDF could not be found in your private library.") from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Could not create a secure PDF download link.") from exc
+
+
+@app.delete("/api/v1/library/pdfs")
+async def delete_pdf_from_library(path: str, user=Depends(current_user)):
+    if not path.startswith(f"{user['id']}/") or ".." in path or "\\\\" in path:
+        raise HTTPException(status_code=403, detail="You can only delete PDFs saved in your own library.")
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise HTTPException(status_code=503, detail="Private PDF storage is not configured.")
+    url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_pdf_bucket}"
+    headers = {"apikey": settings.supabase_service_role_key, "Authorization": f"Bearer {settings.supabase_service_role_key}"}
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.delete(url, json={"prefixes": [path]}, headers=headers)
+            response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail="Private PDF storage could not delete this file.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach private PDF storage. Please try again.") from exc
+    return {"deleted": True}
 
 
 @app.post("/api/v1/documents/inspect")
