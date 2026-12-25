@@ -289,3 +289,10 @@ header{backdrop-filter:blur(14px);position:sticky;top:0;z-index:8}
 .profile{background:#fff}
 @media(max-width:760px){.hero p{font-size:13px}.hero-tags span{font-size:9px}.student-focus{padding:14px}.tool-category .toolcard{min-height:185px}}
 @media(prefers-reduced-motion:reduce){.tool-category .toolcard:hover{transform:none}}
+
+/* Free browser voice input and answer playback controls */
+.asktools button.mode-active{background:#eeebff!important;color:#675bd7!important;border-color:#d8d1ff!important;font-weight:750}
+.message-voice-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px;padding-top:11px;border-top:1px solid #e9ebf4}
+.message-voice-controls button{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #e4e6f1;border-radius:9px;background:#fff;color:#686f86;font-size:11px;font-weight:650}
+.message-voice-controls button:hover{background:#f3f1ff;border-color:#d9d3ff;color:#625bd2}
+@media(max-width:760px){.message-voice-controls button{font-size:12px;padding:9px 11px}}
