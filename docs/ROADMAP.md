@@ -9,11 +9,11 @@ A bilingual (Nepali + English) AI learning workspace for students: source-aware 
 - [x] FastAPI API scaffold, health checks, validated chat endpoint
 - [x] PDF inspection endpoint (limited extraction preview; no persistent upload yet)
 - [x] Docker development setup and GitHub Actions checks
-- [ ] AI provider adapter (configurable provider, budget guardrails, key never sent to browser)
+- [x] Configurable OpenAI-compatible AI provider for chat and study-tool generation (backend key only; budget controls still needed)
 - [ ] Document persistence, PDF text extraction, page-aware chunking
 - [ ] Retrieval augmented generation with citations and relevance threshold
 - [ ] PostgreSQL schema, migrations, accounts and study workspaces
-- [ ] Summaries, quizzes, flashcards and exam question workflows grounded in uploaded files
+- [x] AI-generated summaries, quizzes and flashcards from supplied study material (initial workflow; stronger document grounding and citations still needed)
 - [ ] Progress tracking, saved conversations, library management
 - [ ] Security hardening, rate limits, privacy controls and tests
 - [ ] Live deployment, demo dataset, accessible product documentation
