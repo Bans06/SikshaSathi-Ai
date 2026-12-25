@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     ai_model: str = ""
     ai_base_url: str = "https://api.openai.com/v1"
     ai_timeout_seconds: float = 45
+    rate_limit_storage_uri: str = "memory://"
     database_url: str = ""
     neon_auth_jwks_url: str = ""
     max_upload_mb: int = 20
