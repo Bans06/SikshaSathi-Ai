@@ -42,7 +42,7 @@ Set these variables on the backend Render service (never in frontend variables):
 The app returns a clearly labelled demo response if live provider settings are missing. Free-tier model availability, rate limits and quotas depend on the provider; no hosted AI provider guarantees unlimited free inference.
 
 ## Authentication and database
-Configure frontend VITE_NEON_AUTH_URL and backend NEON_AUTH_JWKS_URL and DATABASE_URL. The PostgreSQL database must contain public.siksha_conversations, public.siksha_messages, and public.siksha_study_items tables with the columns used by the API. Keep credentials in the relevant provider's secret environment settings.
+Configure frontend VITE_NEON_AUTH_URL and backend NEON_AUTH_JWKS_URL, NEON_AUTH_ISSUER, and DATABASE_URL. Neon Auth uses the auth branch's origin as the JWT issuer and audience; the backend validates the EdDSA signature, expiry, issuer, audience, and subject. NEON_AUTH_AUDIENCE defaults to NEON_AUTH_ISSUER when omitted. The PostgreSQL database must contain public.siksha_conversations, public.siksha_messages, and public.siksha_study_items tables with the columns used by the API. Keep credentials in the relevant provider's secret environment settings.
 
 ## Optional private PDF storage
 To store original uploaded PDFs (not only extracted text), configure these backend variables:
