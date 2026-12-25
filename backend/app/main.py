@@ -267,7 +267,7 @@ async def generate_study_tool(request: Request, response: Response, payload: Stu
     if payload.tool == "flashcards" and payload.count > 15:
         raise HTTPException(status_code=422, detail="Flashcard sets are limited to 15 cards.")
     task = {
-        "summary": "make a concise structured summary with key concepts and definitions",
+        "summary": "create a student-friendly layered study guide, not just a short summary: start with a 5-line overview, explain each major concept in simple language, list key definitions and formulas, show one worked example or application when possible, include a labeled Mermaid/text diagram if the material benefits from one, finish with common exam questions, memory cues, and a 5-question self-check with answers kept in a separate answer section. Stay grounded in the provided material and flag missing context.",
         "quiz": f"""Create exactly {payload.count} multiple-choice questions. Return ONLY valid JSON, no Markdown fences, in this exact shape:
 {{"quiz":[{{"question":"Question text","options":["Option A","Option B","Option C","Option D"],"answer":0,"explanation":"Explain why the correct option is right."}}]}}
 The answer must be a zero-based integer from 0 to 3. Every question must have exactly four options and one correct answer. Base questions only on supplied material.""",
