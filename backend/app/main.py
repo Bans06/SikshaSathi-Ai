@@ -68,7 +68,7 @@ async def chat(request: ChatRequest):
     payload = {
         "model": settings.ai_model,
         "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_content}],
-        "temperature": 0.3,
+        "temperature": 0.3, "reasoning_effort": "low",
     }
     try:
         async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
@@ -109,7 +109,7 @@ async def generate_study_tool(request: StudyToolRequest):
         endpoint += "/chat/completions"
     try:
         async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
-            response = await client.post(endpoint, headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"}, json={"model": settings.ai_model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "temperature": 0.3})
+            response = await client.post(endpoint, headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"}, json={"model": settings.ai_model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "temperature": 0.3, "reasoning_effort": "low"})
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
             if not isinstance(content, str) or not content.strip():
