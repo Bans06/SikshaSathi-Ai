@@ -1,13 +1,14 @@
 # SikshaSathi AI (शिक्षा साथी AI)
 **Your Intelligent Learning Companion — सिकाइको साथी, सफलताको आधार।**
 
-A bilingual English + Nepali AI study workspace designed for students. This repository includes a responsive dashboard, FastAPI service, configurable OpenAI-compatible chat, PDF text extraction and session-only document context, Docker setup, and CI workflow. Persistent accounts/library, retrieval with reliable source citations, quizzes/flashcards and production deployment remain planned.
+A bilingual English + Nepali AI study workspace designed for students. This repository includes a responsive dashboard, FastAPI service, configurable OpenAI-compatible chat, PDF text extraction and session-only document context, Docker setup, and CI workflow. Live chat, PDF text extraction, interactive AI summary/quiz/flashcard generation (provider required), and demo-mode safeguards are implemented. Persistent accounts/library, retrieval with reliable source citations, progress tracking and production deployment remain planned.
 
 ## Current features
 - Responsive student-friendly dashboard and English/Nepali UI toggle
 - Chat endpoint with a configurable OpenAI-compatible provider (server-side key) and clearly labeled demo fallback
 - AI tutoring system prompt designed for clear student explanations and English/Nepali replies
 - PDF upload with type/size checks, text extraction and optional attachment as context for chat
+- AI study tool endpoint and interactive dashboard panels for summaries, MCQ quizzes and flashcards (live provider required; demo mode clearly labeled)
 - Provider timeout, invalid-key, quota/rate-limit and malformed-response handling
 - FastAPI health endpoint, API overview and request validation
 - Dockerfiles, Docker Compose and GitHub Actions build/test workflow
@@ -57,9 +58,10 @@ The default is demo mode. No provider is included with unlimited free inference;
 - `GET /api/v1` — API overview and current AI mode
 - `POST /api/v1/chat` — bilingual demo or live AI chat; accepts optional extracted `document_text`
 - `POST /api/v1/documents/inspect` — upload PDF, extract selectable text and return it for temporary chat context (not saved server-side)
+- `POST /api/v1/study/generate` — generate bilingual summaries, quizzes or flashcards from provided study material
 
 ## Roadmap
-See [docs/ROADMAP.md](docs/ROADMAP.md). Next milestones: persistent study library, safer document chunking with accurate citations, auth, summaries/quizzes/flashcards, progress tracking and deployment.
+See [docs/ROADMAP.md](docs/ROADMAP.md). Next milestones: persistent study library, safer document chunking with accurate citations, auth, progress tracking, security hardening and deployment.
 
 ## Safety and privacy
 - Never commit real API keys or credentials.
