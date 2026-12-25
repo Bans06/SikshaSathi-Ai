@@ -3,3 +3,20 @@
 @media(max-width:1150px){.tools-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.content{padding:25px}.bottom-grid{grid-template-columns:1fr}.hero-art{width:220px}}
 @media(max-width:760px){.sidebar{transform:translateX(-100%);transition:transform .2s;box-shadow:10px 0 40px #17203a15}.sidebar.open{transform:translateX(0)}.mobileclose{display:block;background:none;color:#8b91a3;margin-left:auto}.brand{gap:8px}.brand small{font-size:9px}main{margin-left:0}header{height:62px;padding:0 17px}.menubtn{display:block;background:none;color:#656d82}.crumb{margin-right:auto;margin-left:12px}.head-actions{gap:10px}.content{padding:17px}.hero{padding:23px 20px;min-height:180px}.hero h1{font-size:22px}.hero p{font-size:11px;max-width:250px}.hero-art{width:115px;transform:scale(.75);margin-right:-15px}.hero-tags{flex-wrap:wrap;gap:9px}.ask-card{padding:14px}.asktools label,.asktools button{font-size:9px;padding:7px}.tools-grid{grid-template-columns:1fr 1fr;gap:9px}.toolcard{padding:13px;min-height:190px}.toolcard h3{font-size:12px}.toolcard p{font-size:10px}.bottom-grid{gap:12px}.library-card,.stats-card{padding:14px}.library-top{gap:10px}.library-top p{max-width:170px}.footright{float:none;display:block;margin-top:6px}.section-head h2{font-size:15px}}
 @media(max-width:400px){.tools-grid{grid-template-columns:1fr}.hero-art{display:none}.hero h1{font-size:21px}.asktools{gap:4px}.asktools label,.asktools button{font-size:8px}.online{font-size:8px}}
+
+/* Student-friendly interaction polish */
+nav a{transition:background .18s ease,color .18s ease,transform .18s ease}
+nav a:hover{background:#f5f4ff;color:#6c63e8;transform:translateX(2px)}
+.toolcard{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.toolcard:hover{transform:translateY(-3px);box-shadow:0 12px 28px #28335b12;border-color:#ddd9ff}
+.toolcard button,.textbutton,.upgrade button{transition:gap .15s ease}
+.toolcard button:hover,.textbutton:hover,.upgrade button:hover{gap:8px}
+.askinput:focus-within{border-color:#aaa2ff;box-shadow:0 0 0 3px #786cf015}
+.lang:hover,.outline:hover{border-color:#bcb5ff;background:#faf9ff}
+.hero{box-shadow:0 12px 35px #292e5710}
+.hero-copy{max-width:590px}
+.hero h1{line-height:1.25}
+.hero p{max-width:500px;line-height:1.7}
+.online{white-space:nowrap}
+.section-head[id],.hero[id],.ask-card[id],.stats-card[id],.lower[id]{scroll-margin-top:88px}
+@media(max-width:760px){.content{padding-bottom:14px}.hero{gap:8px}.hero-copy{max-width:100%}.asktop small{max-width:220px;line-height:1.5}.asktools label,.asktools button{max-width:160px}.asktools label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.section-head{align-items:flex-end}.section-head p{line-height:1.5}.library-top{align-items:flex-start}.online{font-size:8px}}
