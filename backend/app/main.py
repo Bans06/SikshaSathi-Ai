@@ -56,7 +56,8 @@ def api_info():
         "docs": "/docs",
         "features": ["chat", "study-tools", "pdf-text-extraction", "scanned-pdf-ocr", "student-history"],
         "ai_mode": "live" if settings.ai_provider.lower() != "demo" and settings.ai_api_key and settings.ai_model else "demo",
-        "private_pdf_storage": bool(settings.dropbox_app_key and settings.dropbox_app_secret and settings.dropbox_refresh_token),\n        "file_storage_provider": "dropbox",
+        "private_pdf_storage": bool(settings.dropbox_app_key and settings.dropbox_app_secret and settings.dropbox_refresh_token),
+        "file_storage_provider": "dropbox",
     }
 
 def demo_answer(question: str, language: str) -> str:
