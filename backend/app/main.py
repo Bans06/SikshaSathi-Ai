@@ -270,10 +270,6 @@ async def inspect_document(file: UploadFile = File(...)):
         raise
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Could not read this PDF. Check that it is a valid, text-based PDF.") from exc
-)
-    language: str = Field(default="en", pattern="^(en|ne)$")
-    document_text: str | None = Field(default=None, max_length=24000)
-
 @app.get("/health")
 def health():
     return {"status": "ok", "app": "SikshaSathi AI", "version": app.version}
