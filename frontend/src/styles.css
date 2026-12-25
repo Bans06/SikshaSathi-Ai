@@ -190,3 +190,28 @@ main{margin-left:278px}header{height:78px;padding:0 36px;background:#ffffffd9;ba
 .page-progress .stat{margin-top:15px}
 .page-progress .progress-heading .outline{white-space:nowrap}
 @media(max-width:650px){.page-progress>.bottom-grid{margin:15px auto}.progress-heading{flex-direction:column}.progress-heading h3{font-size:21px}.progress-summary{grid-template-columns:1fr}.progress-metric{padding:16px}}
+
+
+/* Final approved student-first dashboard layout: grouped tools, calm lavender-indigo palette */
+.tool-category{margin:28px 0 34px;scroll-margin-top:95px}
+.tool-category-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 15px;padding:0 2px}
+.tool-category-head h3{font:800 20px Manrope,sans-serif;letter-spacing:-.35px;color:#252b43;margin:0}
+.tool-category-head p{font-size:13px;line-height:1.6;color:#7d8499;margin:6px 0 0}
+.tool-category-head>span{flex:none;padding:7px 11px;border:1px solid #e4e2f7;background:#f5f3ff;color:#7166d8;border-radius:999px;font-size:11px;font-weight:750}
+.tool-category .tools-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tool-category .toolcard{min-height:205px;padding:21px;border-radius:18px;background:#fff;border:1px solid #e8eaf3;box-shadow:0 5px 22px #2c355509}
+.tool-category .toolcard:hover{transform:translateY(-3px);box-shadow:0 14px 32px #2c355512;border-color:#d9d4ff}
+.tool-category .toolcard h3{font-size:17px;line-height:1.45;margin:15px 0 7px;color:#29304a}
+.tool-category .toolcard p{font-size:13px;line-height:1.7;color:#737c94;min-height:48px}
+.tool-category .toolcard button{font-size:13px;padding:8px 0;color:#675bd7}
+.tool-category .tool-icon{width:42px;height:42px;border:1px solid #eeeaff;background:#f5f3ff;border-radius:13px}
+.tool-category .card-summary .tool-icon{color:#6c62dc}.tool-category .card-quiz .tool-icon{color:#6c62dc}.tool-category .card-flash .tool-icon{color:#6c62dc}
+.tool-category .card-chat,.tool-category .card-summary,.tool-category .card-quiz,.tool-category .card-flash{background:#fff}
+.tool-category .carddecor{opacity:.07}
+.hero{background:linear-gradient(118deg,#222844 0%,#34345f 62%,#5a4fa0 100%);border-radius:24px}
+.hero .eyebrow{color:#c8c2ff}
+.ask-card{border-radius:21px;box-shadow:0 8px 28px #2c35550a}
+.section-head#toolkit{margin-top:38px}
+@media(max-width:1100px){.tool-category .tools-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.tool-category{margin:24px 0 28px}.tool-category-head{align-items:flex-start}.tool-category-head h3{font-size:17px}.tool-category-head p{font-size:12px}.tool-category-head>span{font-size:10px;padding:6px 9px}.tool-category .tools-grid{grid-template-columns:1fr 1fr;gap:10px}.tool-category .toolcard{min-height:205px;padding:14px}.tool-category .toolcard h3{font-size:14px}.tool-category .toolcard p{font-size:11px;min-height:50px}.tool-category .toolcard button{font-size:11px}}
+@media(max-width:390px){.tool-category .tools-grid{grid-template-columns:1fr}.tool-category .toolcard{min-height:180px}}
