@@ -12,11 +12,9 @@ class Settings(BaseSettings):
     neon_auth_jwks_url: str = ""
     max_upload_mb: int = 20
     max_document_chars: int = 80000
-    s3_bucket: str = ""
-    s3_endpoint_url: str = ""
-    s3_region: str = "auto"
-    s3_access_key: str = ""
-    s3_secret_key: str = ""
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_pdf_bucket: str = "student-pdfs"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 settings = Settings()
