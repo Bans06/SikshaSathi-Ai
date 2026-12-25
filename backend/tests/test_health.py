@@ -144,3 +144,13 @@ def test_cors_allows_authenticated_delete_preflight():
     response = client.options("/api/v1/history/conversations/test-id", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "DELETE"})
     assert response.status_code == 200
     assert "DELETE" in response.headers.get("access-control-allow-methods", "")
+
+
+def test_pdf_delete_rejects_another_students_path():
+    import app.main as main
+    main.app.dependency_overrides[main.current_user] = lambda: {"id": "student-123", "email": "student@example.test"}
+    try:
+        response = client.delete("/api/v1/library/pdfs", params={"path": "another-student/private.pdf"})
+        assert response.status_code == 403
+    finally:
+        main.app.dependency_overrides.pop(main.current_user, None)
