@@ -13,6 +13,6 @@ Open `/docs` for interactive API docs. Configure environment variables from root
 
 To enable live chat, set backend-only `AI_PROVIDER=openai-compatible`, `AI_API_KEY`, `AI_MODEL`, and `AI_BASE_URL`. The provider must expose an OpenAI-style `/chat/completions` endpoint. Keep the key out of the frontend and source control.
 
-PDF upload extracts selectable text into the response for optional chat context. It is not persisted. Scanned PDFs need OCR, and page-cited RAG is a future milestone.
+PDF extraction supports selectable text and scanned-page OCR via PyMuPDF + pytesseract. Render installs Tesseract from backend/apt.txt. Authenticated original-PDF storage uses a private S3-compatible bucket (AWS S3, Cloudflare R2, or compatible provider); metadata is kept in PostgreSQL per student. Set backend-only S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY, optional S3_ENDPOINT_URL and S3_REGION. OCR/context extraction works without storage credentials, but permanent original-file saving returns 503 until a bucket is configured.
 
 Study tools use `POST /api/v1/study/generate` with `tool` (`summary`, `quiz`, `flashcards`), `material`, `language` (`en` or `ne`), and optional `count` (3–15). Real generation requires the backend AI provider settings; demo mode clearly returns a setup notice instead of fake model output.
