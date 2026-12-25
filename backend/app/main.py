@@ -78,13 +78,26 @@ def jwks_client():
     return PyJWKClient(settings.neon_auth_jwks_url)
 
 def current_user(request: Request):
+    if not settings.neon_auth_jwks_url or not settings.neon_auth_issuer:
+        raise HTTPException(status_code=503, detail="Authentication verification is not configured.")
+    expected_issuer = settings.neon_auth_issuer.strip().rstrip("/")
+    expected_audience = (settings.neon_auth_audience or expected_issuer).strip()
+    if not expected_issuer or not expected_audience:
+        raise HTTPException(status_code=503, detail="Authentication issuer and audience must be configured.")
     auth = request.headers.get("authorization", "")
     if not auth.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="Please sign in to save and access your study history.")
     token = auth.split(" ", 1)[1].strip()
     try:
         signing_key = jwks_client().get_signing_key_from_jwt(token).key
-        claims = jwt_decode(token, signing_key, algorithms=["EdDSA", "ES256", "RS256"], options={"verify_aud": False, "verify_iss": False})
+        claims = jwt_decode(
+            token,
+            signing_key,
+            algorithms=["EdDSA"],
+            issuer=expected_issuer,
+            audience=expected_audience,
+            options={"require": ["exp", "sub", "iss", "aud"]},
+        )
         user_id = claims.get("sub")
         if not user_id:
             raise ValueError("Missing user identity")
