@@ -16,6 +16,7 @@ import psycopg
 from psycopg.rows import dict_row
 from jwt import PyJWKClient, decode as jwt_decode
 from functools import lru_cache
+from urllib.parse import quote
 from app.core.config import settings
 
 app = FastAPI(title="SikshaSathi AI API", version="0.2.0", description="Bilingual AI study companion API")
@@ -23,7 +24,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin],
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -227,7 +228,9 @@ async def generate_study_tool(request: StudyToolRequest):
         "quiz": f"""Create exactly {request.count} multiple-choice questions. Return ONLY valid JSON, no Markdown fences, in this exact shape:
 {{"quiz":[{{"question":"Question text","options":["Option A","Option B","Option C","Option D"],"answer":0,"explanation":"Explain why the correct option is right."}}]}}
 The answer must be a zero-based integer from 0 to 3. Every question must have exactly four options and one correct answer. Base questions only on supplied material.""",
-        "flashcards": f"create {request.count} revision flashcards in Question and Answer format",
+        "flashcards": f"""Create exactly {request.count} useful revision flashcards. Return ONLY valid JSON, no Markdown fences, in this exact shape:
+{{"flashcards":[{{"front":"A short question or key term","back":"A clear, accurate answer"}}]}}
+Return exactly {request.count} cards. Base every card only on the supplied material.""",
     }[request.tool]
     if settings.ai_provider.lower() == "demo" or not settings.ai_api_key or not settings.ai_model:
         return {"content": "Demo mode: connect a live AI provider in backend environment settings to generate real study content.", "mode": "demo", "tool": request.tool}
@@ -247,11 +250,11 @@ The answer must be a zero-based integer from 0 to 3. Every question must have ex
                 cleaned = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content.strip(), flags=re.IGNORECASE)
                 parsed = json.loads(cleaned)
                 quiz = parsed.get("quiz", parsed) if isinstance(parsed, dict) else parsed
-                if not isinstance(quiz, list) or len(quiz) < 3:
-                    raise ValueError("Quiz response has an invalid question list")
+                if not isinstance(quiz, list) or len(quiz) != request.count:
+                    raise ValueError(f"Quiz response must contain exactly {request.count} questions")
                 normalized = []
                 for item in quiz[:request.count]:
-                    if not isinstance(item, dict) or not isinstance(item.get("question"), str):
+                    if not isinstance(item, dict) or not isinstance(item.get("question"), str) or not item["question"].strip():
                         raise ValueError("Invalid quiz question")
                     options, answer = item.get("options"), item.get("answer")
                     if not isinstance(options, list) or len(options) != 4 or not all(isinstance(x, str) for x in options):
@@ -260,6 +263,21 @@ The answer must be a zero-based integer from 0 to 3. Every question must have ex
                         raise ValueError("Answer index must be between 0 and 3")
                     normalized.append({"question": item["question"], "options": options, "answer": answer, "explanation": str(item.get("explanation") or "Review the relevant section of your study material.")})
                 return {"quiz": normalized, "content": json.dumps({"quiz": normalized}, ensure_ascii=False), "mode": "live", "tool": request.tool, "model": settings.ai_model}
+            if request.tool == "flashcards":
+                cleaned = re.sub(r"^\\x60{3}(?:json)?\\s*|\\s*\\x60{3}$", "", content.strip(), flags=re.IGNORECASE)
+                parsed = json.loads(cleaned)
+                cards = parsed.get("flashcards", parsed) if isinstance(parsed, dict) else parsed
+                if not isinstance(cards, list) or len(cards) != request.count:
+                    raise ValueError(f"Flashcard response must contain exactly {request.count} cards")
+                normalized_cards = []
+                for item in cards:
+                    if not isinstance(item, dict):
+                        raise ValueError("Invalid flashcard")
+                    front, back = item.get("front"), item.get("back")
+                    if not isinstance(front, str) or not front.strip() or not isinstance(back, str) or not back.strip():
+                        raise ValueError("Each flashcard needs a front and back")
+                    normalized_cards.append({"front": front.strip(), "back": back.strip()})
+                return {"flashcards": normalized_cards, "content": json.dumps({"flashcards": normalized_cards}, ensure_ascii=False), "mode": "live", "tool": request.tool, "model": settings.ai_model}
             return {"content": content.strip(), "mode": "live", "tool": request.tool, "model": settings.ai_model}
     except httpx.TimeoutException as exc:
         raise HTTPException(status_code=504, detail="AI provider timed out. Please try again.") from exc
@@ -268,6 +286,58 @@ The answer must be a zero-based integer from 0 to 3. Every question must have ex
         raise HTTPException(status_code=502, detail=detail) from exc
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Could not generate study content.") from exc
+
+@app.post("/api/v1/library/pdfs")
+async def upload_pdf_to_library(file: UploadFile = File(...), user=Depends(current_user)):
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise HTTPException(status_code=503, detail="Private PDF storage is not configured. PDF text extraction is still available.")
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=415, detail="Please upload a PDF file.")
+    data = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
+    if len(data) > settings.max_upload_mb * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"File exceeds {settings.max_upload_mb} MB limit.")
+    if not data.startswith(b"%PDF"):
+        raise HTTPException(status_code=415, detail="The uploaded file is not a valid PDF.")
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", file.filename).strip("._") or "study-material.pdf"
+    storage_path = f"{user['id']}/{uuid.uuid4().hex}_{safe_name}"
+    url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_pdf_bucket}/{quote(storage_path, safe='/')}"
+    headers = {"apikey": settings.supabase_service_role_key, "Authorization": f"Bearer {settings.supabase_service_role_key}", "Content-Type": "application/pdf", "x-upsert": "false"}
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.post(url, content=data, headers=headers)
+            response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail="Private PDF storage rejected the upload. Check the configured private bucket and storage permissions.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach private PDF storage. Please try again.") from exc
+    return {"stored": True, "filename": file.filename, "storage_path": storage_path, "size_bytes": len(data), "bucket": settings.supabase_pdf_bucket}
+
+
+@app.get("/api/v1/library/pdfs/signed-url")
+async def get_pdf_signed_url(path: str, user=Depends(current_user)):
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise HTTPException(status_code=503, detail="Private PDF storage is not configured.")
+    if not path.startswith(f"{user['id']}/") or ".." in path or "\\\\" in path:
+        raise HTTPException(status_code=403, detail="You can only access PDFs saved in your own library.")
+    url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/sign/{settings.supabase_pdf_bucket}/{quote(path, safe='/')}"
+    headers = {"apikey": settings.supabase_service_role_key, "Authorization": f"Bearer {settings.supabase_service_role_key}"}
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.post(url, json={"expiresIn": 300}, headers=headers)
+            response.raise_for_status()
+            signed = response.json().get("signedURL")
+            if not signed:
+                raise ValueError("Storage did not return a signed URL")
+            if signed.startswith("http://") or signed.startswith("https://"):
+                signed_url = signed
+            else:
+                signed_url = settings.supabase_url.rstrip("/") + "/storage/v1" + (signed if signed.startswith("/") else "/" + signed)
+            return {"signed_url": signed_url, "expires_in": 300}
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=404, detail="The original PDF could not be found in your private library.") from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Could not create a secure PDF download link.") from exc
+
 
 @app.post("/api/v1/documents/inspect")
 async def inspect_document(file: UploadFile = File(...)):
@@ -279,22 +349,24 @@ async def inspect_document(file: UploadFile = File(...)):
     try:
         from pypdf import PdfReader
         reader=PdfReader(BytesIO(data))
-        pages=[];ocr_count=0
+        pages=[];ocr_count=0;missing_pages=[]
         for i,page in enumerate(reader.pages):
-            text=(page.extract_text() or "").strip()
-            if text: pages.append(f"[Page {i+1}]\\n{text}")
-        if not pages:
+            page_text=(page.extract_text() or "").strip()
+            if page_text: pages.append(f"[Page {i+1}]\\n{page_text}")
+            else: missing_pages.append(i)
+        if missing_pages:
             try:
                 import fitz, pytesseract
                 pdf=fitz.open(stream=data,filetype="pdf")
-                for i,page in enumerate(pdf):
+                for i in missing_pages:
+                    page=pdf[i]
                     pix=page.get_pixmap(matrix=fitz.Matrix(2,2),alpha=False)
-                    text=pytesseract.image_to_string(Image.open(BytesIO(pix.tobytes("png")))).strip()
-                    if text: pages.append(f"[Page {i+1} · OCR]\\n{text}");ocr_count+=1
+                    page_text=pytesseract.image_to_string(Image.open(BytesIO(pix.tobytes("png")))).strip()
+                    if page_text: pages.append(f"[Page {i+1} · OCR]\\n{page_text}");ocr_count+=1
             except ImportError as exc:
-                raise HTTPException(status_code=503,detail="Scanned PDF OCR dependencies are unavailable.") from exc
+                if not pages: raise HTTPException(status_code=503,detail="Scanned PDF OCR dependencies are unavailable.") from exc
             except Exception as exc:
-                raise HTTPException(status_code=422,detail="OCR failed to read this scan. Try a clearer PDF.") from exc
+                if not pages: raise HTTPException(status_code=422,detail="OCR failed to read this scan. Try a clearer PDF.") from exc
         document_text="\\n\\n".join(pages)[:settings.max_document_chars]
         if not document_text.strip(): raise HTTPException(status_code=422,detail="No readable text found in this PDF.")
         return {"filename":file.filename,"pages":len(reader.pages),"text_characters":len(document_text),"document_text":document_text,"status":"ocr_extracted" if ocr_count else "text_extracted","ocr_pages":ocr_count}
