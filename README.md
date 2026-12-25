@@ -14,7 +14,7 @@ SikshaSathi AI is a bilingual English/Nepali study workspace for students. GyanS
 - GyanSathi AI chat with quick and deep study modes, Markdown, LaTeX and Mermaid diagrams.
 - Configurable OpenAI-compatible AI provider; API credentials stay on the backend.
 - PDF text extraction with page labels and OCR fallback for scanned pages, including mixed digital/scanned PDFs.
-- Optional private original-PDF storage in Supabase Storage, with short-lived signed download links.
+- Optional private original-PDF storage in Dropbox, with short-lived temporary download links and per-student folders.
 - Generate structured summaries, multiple-choice quizzes with scoring and explanations, and interactive flip flashcards.
 - Neon Auth student accounts and owner-scoped PostgreSQL chat/study history.
 - Search, reopen and delete saved conversations; open and delete saved study items.
@@ -27,7 +27,7 @@ SikshaSathi AI is a bilingual English/Nepali study workspace for students. GyanS
 - Backend: Python 3.12, FastAPI, Pydantic Settings, HTTPX.
 - Data/auth: PostgreSQL (Neon) and Neon Auth.
 - Documents: pypdf, PyMuPDF and Tesseract OCR.
-- Optional original-file storage: private Supabase Storage bucket.
+- Optional original-file storage: private Dropbox app folder (current provider); storage adapter is isolated for a future Cloudflare R2 migration.
 - Deployment: Render; CI: GitHub Actions.
 
 ## Enable live AI
@@ -83,7 +83,7 @@ Set VITE_API_URL=http://localhost:8000 and VITE_NEON_AUTH_URL for local frontend
 ## Important limitations
 - The free Render backend may sleep after inactivity; the first request can be delayed while it wakes.
 - AI generation requires an internet connection and an available provider quota.
-- Original PDF storage requires a configured private Supabase bucket; without it, only extracted text can be saved.
+- Original PDF storage requires configured Dropbox app credentials; without them, only extracted text can be saved.
 - Study timer and quiz count are browser-local and do not synchronize between devices.
 - Document-grounded answers do not yet provide verified retrieval citations for every claim.
 - There is no separate administrator dashboard, public class/teacher management, or offline AI inference in this release.
