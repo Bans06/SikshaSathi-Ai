@@ -16,8 +16,14 @@ from jwt import PyJWKClient, decode as jwt_decode
 from functools import lru_cache
 from urllib.parse import quote
 from app.core.config import settings
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 app = FastAPI(title="SikshaSathi AI API", version="0.2.0", description="Bilingual AI study companion API")
+limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"], storage_uri=settings.rate_limit_storage_uri, headers_enabled=True)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin],
@@ -146,7 +152,8 @@ def delete_study_item(item_id: str, user=Depends(current_user)):
     return {"deleted":True}
 
 @app.post("/api/v1/chat")
-async def chat(request: ChatRequest, user=Depends(optional_user)):
+@limiter.limit("10/minute")
+async def chat(http_request: Request, request: ChatRequest, user=Depends(optional_user)):
     if settings.ai_provider.lower() == "demo" or not settings.ai_api_key or not settings.ai_model:
         answer = demo_answer(request.question, request.language)
         if request.conversation_id and user:
@@ -226,7 +233,8 @@ async def chat(request: ChatRequest, user=Depends(optional_user)):
         raise HTTPException(status_code=502, detail="Could not get a valid answer from the AI provider.") from exc
 
 @app.post("/api/v1/study/generate")
-async def generate_study_tool(request: StudyToolRequest):
+@limiter.limit("5/minute")
+async def generate_study_tool(http_request: Request, request: StudyToolRequest):
     if request.tool == "flashcards" and request.count > 15:
         raise HTTPException(status_code=422, detail="Flashcard sets are limited to 15 cards.")
     task = {
@@ -294,7 +302,8 @@ Return exactly {request.count} cards. Base every card only on the supplied mater
         raise HTTPException(status_code=502, detail="Could not generate study content.") from exc
 
 @app.post("/api/v1/library/pdfs")
-async def upload_pdf_to_library(file: UploadFile = File(...), user=Depends(current_user)):
+@limiter.limit("5/minute")
+async def upload_pdf_to_library(http_request: Request, file: UploadFile = File(...), user=Depends(current_user)):
     if not settings.supabase_url or not settings.supabase_service_role_key:
         raise HTTPException(status_code=503, detail="Private PDF storage is not configured. PDF text extraction is still available.")
     if not file.filename or not file.filename.lower().endswith(".pdf"):
@@ -365,7 +374,8 @@ async def delete_pdf_from_library(path: str, user=Depends(current_user)):
 
 
 @app.post("/api/v1/documents/inspect")
-async def inspect_document(file: UploadFile = File(...)):
+@limiter.limit("10/minute")
+async def inspect_document(http_request: Request, file: UploadFile = File(...)):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Please upload a PDF file.")
     data=await file.read(settings.max_upload_mb*1024*1024+1)
