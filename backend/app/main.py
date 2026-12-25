@@ -264,7 +264,7 @@ Return exactly {request.count} cards. Base every card only on the supplied mater
                     normalized.append({"question": item["question"], "options": options, "answer": answer, "explanation": str(item.get("explanation") or "Review the relevant section of your study material.")})
                 return {"quiz": normalized, "content": json.dumps({"quiz": normalized}, ensure_ascii=False), "mode": "live", "tool": request.tool, "model": settings.ai_model}
             if request.tool == "flashcards":
-                cleaned = re.sub(r"^\\x60{3}(?:json)?\\s*|\\s*\\x60{3}$", "", content.strip(), flags=re.IGNORECASE)
+                cleaned = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content.strip(), flags=re.IGNORECASE)
                 parsed = json.loads(cleaned)
                 cards = parsed.get("flashcards", parsed) if isinstance(parsed, dict) else parsed
                 if not isinstance(cards, list) or len(cards) != request.count:
@@ -349,10 +349,10 @@ async def inspect_document(file: UploadFile = File(...)):
     try:
         from pypdf import PdfReader
         reader=PdfReader(BytesIO(data))
-        pages=[];ocr_count=0;missing_pages=[]
+        page_texts=[""]*len(reader.pages);ocr_count=0;missing_pages=[]
         for i,page in enumerate(reader.pages):
             page_text=(page.extract_text() or "").strip()
-            if page_text: pages.append(f"[Page {i+1}]\\n{page_text}")
+            if page_text: page_texts[i]=page_text
             else: missing_pages.append(i)
         if missing_pages:
             try:
@@ -362,11 +362,12 @@ async def inspect_document(file: UploadFile = File(...)):
                     page=pdf[i]
                     pix=page.get_pixmap(matrix=fitz.Matrix(2,2),alpha=False)
                     page_text=pytesseract.image_to_string(Image.open(BytesIO(pix.tobytes("png")))).strip()
-                    if page_text: pages.append(f"[Page {i+1} · OCR]\\n{page_text}");ocr_count+=1
+                    if page_text: page_texts[i]=page_text;ocr_count+=1
             except ImportError as exc:
-                if not pages: raise HTTPException(status_code=503,detail="Scanned PDF OCR dependencies are unavailable.") from exc
+                raise HTTPException(status_code=503,detail="Scanned PDF OCR dependencies are unavailable.") from exc
             except Exception as exc:
-                if not pages: raise HTTPException(status_code=422,detail="OCR failed to read this scan. Try a clearer PDF.") from exc
+                raise HTTPException(status_code=422,detail="OCR failed to read one or more scanned pages. Try a clearer PDF.") from exc
+        pages=[f"[Page {i+1}{' · OCR' if i in missing_pages and page_texts[i] else ''}]\\n{text}" for i,text in enumerate(page_texts) if text]
         document_text="\\n\\n".join(pages)[:settings.max_document_chars]
         if not document_text.strip(): raise HTTPException(status_code=422,detail="No readable text found in this PDF.")
         return {"filename":file.filename,"pages":len(reader.pages),"text_characters":len(document_text),"document_text":document_text,"status":"ocr_extracted" if ocr_count else "text_extracted","ocr_pages":ocr_count}
