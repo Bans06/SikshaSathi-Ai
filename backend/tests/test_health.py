@@ -115,30 +115,45 @@ def test_study_flashcards_returns_structured_cards(monkeypatch):
     assert response.json()["flashcards"][0]["front"] == "Term 1"
 
 
-def test_pdf_library_upload_is_owner_scoped_and_uses_private_storage(monkeypatch):
+def test_pdf_library_upload_is_owner_scoped_and_uses_private_dropbox_storage(monkeypatch):
     import app.main as main
-    monkeypatch.setattr(main.settings, "supabase_url", "https://storage.example.test")
-    monkeypatch.setattr(main.settings, "supabase_service_role_key", "test-service-key")
+    monkeypatch.setattr(main.settings, "dropbox_app_key", "test-app-key")
+    monkeypatch.setattr(main.settings, "dropbox_app_secret", "test-app-secret")
+    monkeypatch.setattr(main.settings, "dropbox_refresh_token", "test-refresh-token")
+    monkeypatch.setattr(main.settings, "dropbox_root_folder", "/sikshasathi-project/student-pdfs")
     main.app.dependency_overrides[main.current_user] = lambda: {"id": "student-123", "email": "student@example.test"}
-    fake_response = httpx.Response(200, request=httpx.Request("POST", "https://storage.example.test"), json={"Key": "student-123/file.pdf"})
+
+    class FakeResponse:
+        status_code = 200
+        def __init__(self, data=None): self.data = data or {}
+        def raise_for_status(self): return None
+        def json(self): return self.data
+
     class FakeClient:
         def __init__(self, *args, **kwargs): pass
         async def __aenter__(self): return self
         async def __aexit__(self, *args): return None
-        async def post(self, *args, **kwargs):
-            assert "student-123/" in args[0]
-            assert kwargs["headers"]["Authorization"] == "Bearer test-service-key"
-            assert kwargs["content"].startswith(b"%PDF")
-            return fake_response
+        async def post(self, url, **kwargs):
+            if "oauth2/token" in url:
+                return FakeResponse({"access_token": "temporary-test-token"})
+            if "files/upload" in url:
+                assert kwargs["headers"]["Authorization"] == "Bearer temporary-test-token"
+                assert kwargs["content"].startswith(b"%PDF")
+                import json
+                upload_arg = json.loads(kwargs["headers"]["Dropbox-API-Arg"])
+                assert upload_arg["path"].startswith("/sikshasathi-project/student-pdfs/student-123/")
+                return FakeResponse({"path_lower": upload_arg["path"], "size": len(kwargs["content"])})
+            return FakeResponse({"metadata": {"name": "student-123"}})
+
     monkeypatch.setattr(main.httpx, "AsyncClient", FakeClient)
     try:
         response = client.post("/api/v1/library/pdfs", files={"file": ("my notes.pdf", b"%PDF-1.4 test", "application/pdf")})
         assert response.status_code == 200
         assert response.json()["stored"] is True
-        assert response.json()["storage_path"].startswith("student-123/")
+        assert response.json()["provider"] == "dropbox"
+        assert response.json()["storage_path"].startswith("/sikshasathi-project/student-pdfs/student-123/")
     finally:
         main.app.dependency_overrides.pop(main.current_user, None)
-
 
 def test_cors_allows_authenticated_delete_preflight():
     response = client.options("/api/v1/history/conversations/test-id", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "DELETE"})
