@@ -159,3 +159,31 @@ def test_pdf_delete_rejects_another_students_path():
 def test_pdf_inspection_rejects_non_pdf_payload():
     response = client.post("/api/v1/documents/inspect", files={"file": ("notes.pdf", b"not a PDF document", "application/pdf")})
     assert response.status_code == 415
+
+
+def test_study_quiz_accepts_up_to_50_questions(monkeypatch):
+    import app.main as main
+    monkeypatch.setattr(main.settings, "ai_provider", "openai-compatible")
+    monkeypatch.setattr(main.settings, "ai_api_key", "test-key")
+    monkeypatch.setattr(main.settings, "ai_model", "test-model")
+    quiz = {"quiz": [{"question": f"Question {i+1}?", "options": ["A", "B", "C", "D"], "answer": i % 4, "explanation": "Source-based explanation."} for i in range(50)]}
+    fake_response = httpx.Response(200, request=httpx.Request("POST", "https://example.test"), json={"choices": [{"message": {"content": __import__("json").dumps(quiz)}}]})
+    class FakeClient:
+        def __init__(self, *args, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def post(self, *args, **kwargs): return fake_response
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeClient)
+    response = client.post("/api/v1/study/generate", json={"tool": "quiz", "material": "This is enough study material to generate a full set of questions about a subject.", "count": 50})
+    assert response.status_code == 200
+    assert len(response.json()["quiz"]) == 50
+
+
+def test_study_quiz_rejects_more_than_50_questions():
+    response = client.post("/api/v1/study/generate", json={"tool": "quiz", "material": "This is enough study material to generate a set of questions about a subject.", "count": 51})
+    assert response.status_code == 422
+
+
+def test_study_flashcards_keep_their_15_card_limit():
+    response = client.post("/api/v1/study/generate", json={"tool": "flashcards", "material": "This is enough study material to generate revision flashcards.", "count": 30})
+    assert response.status_code == 422
