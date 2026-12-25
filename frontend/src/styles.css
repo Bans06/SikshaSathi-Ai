@@ -171,3 +171,22 @@ main{margin-left:278px}header{height:78px;padding:0 36px;background:#ffffffd9;ba
   body:has(.sidebar.open){overflow:hidden}
 }
 @media(min-width:761px){.sidebar{overflow-y:auto}}
+
+
+/* Dedicated student progress workspace */
+.page-progress>*{display:none!important}
+.page-progress>.bottom-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;max-width:1050px;margin:34px auto}
+.page-progress .library-card{display:none!important}
+.page-progress .stats-card{display:block!important;padding:clamp(22px,4vw,38px);min-height:65vh}
+.progress-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:28px}
+.progress-heading h3{font:800 25px Manrope;margin:8px 0}
+.progress-heading p{font-size:14px;color:#858ca1;line-height:1.6}
+.eyebrow-progress{font-size:10px;font-weight:800;letter-spacing:1.2px;color:#7569e9}
+.progress-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:24px 0}
+.progress-metric{display:flex;flex-direction:column;gap:9px;padding:20px;border:1px solid #e8eaf4;border-radius:14px;background:linear-gradient(145deg,#fbfaff,#fff)}
+.progress-metric small{font-size:12px;color:#737b91;font-weight:700}
+.progress-metric strong{font:800 28px Manrope;color:#343957}
+.progress-metric span{font-size:11px;color:#9298aa}
+.page-progress .stat{margin-top:15px}
+.page-progress .progress-heading .outline{white-space:nowrap}
+@media(max-width:650px){.page-progress>.bottom-grid{margin:15px auto}.progress-heading{flex-direction:column}.progress-heading h3{font-size:21px}.progress-summary{grid-template-columns:1fr}.progress-metric{padding:16px}}
