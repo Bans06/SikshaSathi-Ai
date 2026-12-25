@@ -60,3 +60,18 @@ def test_chat_provider_quota_error(monkeypatch):
     response = client.post("/api/v1/chat", json={"question": "Explain TCP"})
     assert response.status_code == 502
     assert "quota" in response.json()["detail"].lower()
+
+
+def test_study_tool_demo_mode():
+    response = client.post("/api/v1/study/generate", json={"tool": "summary", "material": "TCP is a connection-oriented protocol that provides reliable data delivery.", "language": "en"})
+    assert response.status_code == 200
+    assert response.json()["mode"] == "demo"
+    assert "demo mode" in response.json()["content"].lower()
+
+def test_study_tool_rejects_short_material():
+    response = client.post("/api/v1/study/generate", json={"tool": "quiz", "material": "too short"})
+    assert response.status_code == 422
+
+def test_study_tool_rejects_unknown_type():
+    response = client.post("/api/v1/study/generate", json={"tool": "essay", "material": "This material is long enough to pass the minimum text validation."})
+    assert response.status_code == 422
