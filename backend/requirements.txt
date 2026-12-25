@@ -8,3 +8,8 @@ pytest>=8.0
 
 psycopg[binary]>=3.2,<4
 PyJWT[crypto]>=2.10,<3
+
+Pillow>=10.0
+PyMuPDF>=1.24
+pytesseract>=0.3.13
+boto3>=1.35
