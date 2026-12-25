@@ -32,3 +32,4 @@ nav a:hover{background:#f5f4ff;color:#6c63e8;transform:translateX(2px)}
 .asktools button.mode-active{background:#eeebff;color:#6e63e9;border:1px solid #d8d1ff;font-weight:700}.asktools button{border:1px solid transparent}.asktools button:hover{border-color:#d8d1ff}
 
 .mermaid-output{max-width:100%;overflow:auto;background:#fff;border:1px solid #e8eaf4;border-radius:12px;padding:12px;margin:12px 0}.mermaid-output svg{max-width:100%;height:auto}.mermaid-fallback{white-space:pre;overflow:auto;background:#f6f7fc;padding:12px;border-radius:9px}
+.mermaid-output{width:100%;max-width:100%;overflow-x:auto;background:#fff;border:1px solid #e8eaf4;border-radius:14px;padding:14px;margin:14px 0;box-sizing:border-box}.mermaid-output svg{display:block;max-width:100%;height:auto;margin:auto}.mermaid-fallback{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff5e8;color:#6b4514;border:1px solid #f3d5a9;padding:14px;border-radius:10px;font-size:13px}
