@@ -15,9 +15,10 @@ class Settings(BaseSettings):
     neon_auth_audience: str = ""
     max_upload_mb: int = 20
     max_document_chars: int = 80000
-    supabase_url: str = ""
-    supabase_service_role_key: str = ""
-    supabase_pdf_bucket: str = "student-pdfs"
+    dropbox_app_key: str = ""
+    dropbox_app_secret: str = ""
+    dropbox_refresh_token: str = ""
+    dropbox_root_folder: str = "/sikshasathi-project/student-pdfs"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 settings = Settings()
