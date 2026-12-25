@@ -75,3 +75,72 @@ def test_study_tool_rejects_short_material():
 def test_study_tool_rejects_unknown_type():
     response = client.post("/api/v1/study/generate", json={"tool": "essay", "material": "This material is long enough to pass the minimum text validation."})
     assert response.status_code == 422
+
+
+def test_study_quiz_returns_validated_questions(monkeypatch):
+    import app.main as main
+    monkeypatch.setattr(main.settings, "ai_provider", "openai-compatible")
+    monkeypatch.setattr(main.settings, "ai_api_key", "test-key")
+    monkeypatch.setattr(main.settings, "ai_model", "test-model")
+    quiz = {"quiz": [{"question": f"Question {i+1}?", "options": ["A", "B", "C", "D"], "answer": i % 4, "explanation": "Because the source says so."} for i in range(5)]}
+    fake_response = httpx.Response(200, request=httpx.Request("POST", "https://example.test"), json={"choices": [{"message": {"content": __import__("json").dumps(quiz)}}]})
+    class FakeClient:
+        def __init__(self, *args, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def post(self, *args, **kwargs): return fake_response
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeClient)
+    response = client.post("/api/v1/study/generate", json={"tool": "quiz", "material": "This is enough study material to generate questions about a subject.", "count": 5})
+    assert response.status_code == 200
+    assert len(response.json()["quiz"]) == 5
+    assert response.json()["quiz"][0]["answer"] == 0
+
+
+def test_study_flashcards_returns_structured_cards(monkeypatch):
+    import app.main as main
+    monkeypatch.setattr(main.settings, "ai_provider", "openai-compatible")
+    monkeypatch.setattr(main.settings, "ai_api_key", "test-key")
+    monkeypatch.setattr(main.settings, "ai_model", "test-model")
+    cards = {"flashcards": [{"front": f"Term {i+1}", "back": f"Definition {i+1}"} for i in range(5)]}
+    fake_response = httpx.Response(200, request=httpx.Request("POST", "https://example.test"), json={"choices": [{"message": {"content": __import__("json").dumps(cards)}}]})
+    class FakeClient:
+        def __init__(self, *args, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def post(self, *args, **kwargs): return fake_response
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeClient)
+    response = client.post("/api/v1/study/generate", json={"tool": "flashcards", "material": "This is enough study material to generate revision flashcards.", "count": 5})
+    assert response.status_code == 200
+    assert len(response.json()["flashcards"]) == 5
+    assert response.json()["flashcards"][0]["front"] == "Term 1"
+
+
+def test_pdf_library_upload_is_owner_scoped_and_uses_private_storage(monkeypatch):
+    import app.main as main
+    monkeypatch.setattr(main.settings, "supabase_url", "https://storage.example.test")
+    monkeypatch.setattr(main.settings, "supabase_service_role_key", "test-service-key")
+    main.app.dependency_overrides[main.current_user] = lambda: {"id": "student-123", "email": "student@example.test"}
+    fake_response = httpx.Response(200, request=httpx.Request("POST", "https://storage.example.test"), json={"Key": "student-123/file.pdf"})
+    class FakeClient:
+        def __init__(self, *args, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def post(self, *args, **kwargs):
+            assert "student-123/" in args[0]
+            assert kwargs["headers"]["Authorization"] == "Bearer test-service-key"
+            assert kwargs["content"].startswith(b"%PDF")
+            return fake_response
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeClient)
+    try:
+        response = client.post("/api/v1/library/pdfs", files={"file": ("my notes.pdf", b"%PDF-1.4 test", "application/pdf")})
+        assert response.status_code == 200
+        assert response.json()["stored"] is True
+        assert response.json()["storage_path"].startswith("student-123/")
+    finally:
+        main.app.dependency_overrides.pop(main.current_user, None)
+
+
+def test_cors_allows_authenticated_delete_preflight():
+    response = client.options("/api/v1/history/conversations/test-id", headers={"Origin": "https://sikshasathi-ai.onrender.com", "Access-Control-Request-Method": "DELETE"})
+    assert response.status_code == 200
+    assert "DELETE" in response.headers.get("access-control-allow-methods", "")
