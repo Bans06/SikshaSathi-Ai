@@ -1,76 +1,93 @@
 # SikshaSathi AI (शिक्षा साथी AI)
+
 **Your Intelligent Learning Companion — सिकाइको साथी, सफलताको आधार।**
 
-A bilingual English + Nepali AI study workspace designed for students. This repository includes a responsive dashboard, FastAPI service, configurable OpenAI-compatible chat, PDF text extraction and student authentication, PostgreSQL-backed chat and study history, PDF text extraction with saved extracted study text, Docker setup, and CI workflow. Live chat, PDF context, AI summary/quiz/flashcard generation (provider required), searchable chat history, responsive chat UI, Mermaid diagram rendering, and demo-mode safeguards are implemented.
+SikshaSathi AI is a bilingual English/Nepali study workspace for students. GyanSathi AI helps explain concepts, work with study documents, and turn notes into revision materials.
 
-## Current features
-- Responsive student-friendly dashboard and English/Nepali UI toggle
-- Chat endpoint with a configurable OpenAI-compatible provider (server-side key) and clearly labeled demo fallback
-- AI tutoring system prompt designed for clear student explanations and English/Nepali replies
-- PDF upload with type/size checks, text extraction, optional chat context, and authenticated saving of extracted PDF text to study history (original PDF binary storage requires Supabase bucket credentials)
-- AI study tool endpoint and interactive dashboard panels for summaries, MCQ quizzes and flashcards (live provider required; demo mode clearly labeled)
-- Neon Auth student accounts and owner-scoped PostgreSQL chat/study history
-- Search and delete saved conversations; reopen prior chat sessions
-- Responsive student dashboard/chat, math/science deep mode, Markdown/LaTeX rendering, Mermaid diagram display
-- Provider timeout, invalid-key, quota/rate-limit and malformed-response handling
-- FastAPI health endpoint, API overview and request validation
-- Dockerfiles, Docker Compose and GitHub Actions build/test workflow
+## Live application
+- Frontend: https://sikshasathi-ai.onrender.com
+- API health: https://sikshasathi-ai-api.onrender.com/health
+- API overview: https://sikshasathi-ai-api.onrender.com/api/v1
 
-## Tech stack
-- Frontend: React, TypeScript, Vite, Lucide icons, custom responsive design
-- API: Python 3.12, FastAPI, Pydantic Settings, HTTPX
-- PDF: pypdf
-- CI: GitHub Actions
-- Local containers: Docker Compose
-- Planned: page-cited retrieval, original PDF binary storage, learning analytics/progress tracking, interactive quiz grading and production abuse protection
+## Features
+- Student-friendly responsive dashboard with English and Nepali UI labels.
+- GyanSathi AI chat with quick and deep study modes, Markdown, LaTeX and Mermaid diagrams.
+- Configurable OpenAI-compatible AI provider; API credentials stay on the backend.
+- PDF text extraction with page labels and OCR fallback for scanned pages, including mixed digital/scanned PDFs.
+- Optional private original-PDF storage in Supabase Storage, with short-lived signed download links.
+- Generate structured summaries, multiple-choice quizzes with scoring and explanations, and interactive flip flashcards.
+- Neon Auth student accounts and owner-scoped PostgreSQL chat/study history.
+- Search, reopen and delete saved conversations; open and delete saved study items.
+- Local study timer and quiz-completion counter.
+- Provider timeout/quota/error handling and request/file-size validation.
+- FastAPI health endpoint, Docker setup, and GitHub Actions CI.
 
-## Run locally
-### API
-```bash
-cd backend
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-API docs: http://localhost:8000/docs
-
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Vite dashboard: http://localhost:5173
-
-Copy root `.env.example` to `.env`. Frontend defaults to API `http://localhost:8000`. For a container preview, use `docker compose up --build` and open http://localhost:8080.
+## Technology
+- Frontend: React, TypeScript, Vite, Lucide, React Markdown, KaTeX and Mermaid.
+- Backend: Python 3.12, FastAPI, Pydantic Settings, HTTPX.
+- Data/auth: PostgreSQL (Neon) and Neon Auth.
+- Documents: pypdf, PyMuPDF and Tesseract OCR.
+- Optional original-file storage: private Supabase Storage bucket.
+- Deployment: Render; CI: GitHub Actions.
 
 ## Enable live AI
-Set these backend environment variables (never put the secret in frontend/Vite variables):
-- `AI_PROVIDER=openai-compatible` (any provider exposing OpenAI-style chat completions)
-- `AI_API_KEY=your_server_side_secret`
-- `AI_MODEL=the_model_name_from_your_provider`
-- `AI_BASE_URL=https://api.openai.com/v1` (or your provider's compatible API base)
-- Optional: `AI_TIMEOUT_SECONDS=45`
+Set these variables on the backend Render service (never in frontend variables):
 
-The default is demo mode. No provider is included with unlimited free inference; API pricing, quotas and model availability depend on your chosen provider.
+- AI_PROVIDER=openai-compatible
+- AI_API_KEY — secret key from your chosen provider
+- AI_MODEL — exact model identifier supported by that provider
+- AI_BASE_URL — provider's OpenAI-compatible API base URL; for compatible Gemini endpoints use the provider's documented OpenAI-compatible base URL
+- Optional: AI_TIMEOUT_SECONDS=45
+
+The app returns a clearly labelled demo response if live provider settings are missing. Free-tier model availability, rate limits and quotas depend on the provider; no hosted AI provider guarantees unlimited free inference.
+
+## Authentication and database
+Configure frontend VITE_NEON_AUTH_URL and backend NEON_AUTH_JWKS_URL and DATABASE_URL. The PostgreSQL database must contain public.siksha_conversations, public.siksha_messages, and public.siksha_study_items tables with the columns used by the API. Keep credentials in the relevant provider's secret environment settings.
+
+## Optional private PDF storage
+To store original uploaded PDFs (not only extracted text), configure these backend variables:
+- SUPABASE_URL
+- SUPABASE_SERVICE_ROLE_KEY (server-side secret only)
+- SUPABASE_PDF_BUCKET=student-pdfs
+
+Create the bucket in Supabase Storage and keep it private. The API stores each object under the authenticated student's user ID and issues short-lived signed URLs only after checking ownership. If these settings are absent, PDF text extraction and study-history saving can still work, but original PDF download is unavailable.
+
+## Run locally
+Backend:
+
+    cd backend
+    python -m venv .venv
+    # Windows: .venv\\Scripts\\activate
+    # Linux/macOS: source .venv/bin/activate
+    pip install -r requirements.txt
+    uvicorn app.main:app --reload --port 8000
+
+Frontend:
+
+    cd frontend
+    npm install
+    npm run dev
+
+Set VITE_API_URL=http://localhost:8000 and VITE_NEON_AUTH_URL for local frontend auth. Copy .env.example to .env for backend settings. Docker development is available with docker compose up --build.
 
 ## API routes
-- `GET /health` — service health
-- `GET /api/v1` — API overview and current AI mode
-- `POST /api/v1/chat` — bilingual demo or live AI chat; accepts optional extracted `document_text`
-- `POST /api/v1/documents/inspect` — upload PDF, extract selectable text and return it for temporary chat context (not saved server-side)
-- `POST /api/v1/study/generate` — generate bilingual summaries, quizzes or flashcards from provided study material
+- GET /health — liveness check.
+- GET /api/v1 — API mode and feature overview.
+- POST /api/v1/chat — bilingual AI tutoring with optional document context.
+- POST /api/v1/study/generate — summaries, structured MCQ quizzes and flashcards.
+- POST /api/v1/documents/inspect — PDF text extraction and OCR.
+- POST /api/v1/library/pdfs — authenticated private original-PDF upload (Supabase required).
+- GET /api/v1/library/pdfs/signed-url?path=... — authenticated short-lived PDF download URL.
+- /api/v1/history/... — authenticated conversation and study-item history endpoints.
 
-## Roadmap
-See [docs/ROADMAP.md](docs/ROADMAP.md). Next milestones: persistent study library, safer document chunking with accurate citations, auth, progress tracking, security hardening and deployment.
+## Important limitations
+- The free Render backend may sleep after inactivity; the first request can be delayed while it wakes.
+- AI generation requires an internet connection and an available provider quota.
+- Original PDF storage requires a configured private Supabase bucket; without it, only extracted text can be saved.
+- Study timer and quiz count are browser-local and do not synchronize between devices.
+- Document-grounded answers do not yet provide verified retrieval citations for every claim.
+- There is no separate administrator dashboard, public class/teacher management, or offline AI inference in this release.
+- Before broad public launch, add durable rate limiting/usage quotas, privacy/data-retention controls, monitoring, and an independent security review.
 
-## Safety and privacy
-- Never commit real API keys or credentials.
-- The provider key is used only by the backend; do not expose it in frontend config.
-- Uploaded PDF text can be saved to a student's authenticated study history in PostgreSQL; original PDF files are not stored unless private Supabase Storage is configured.
-- Do not upload sensitive or confidential study files to an unverified deployment.
-- Scanned PDFs require OCR, which is not yet included in the live deployment.
-- Answers based on document context do not yet include verified page-level citations.
-- Production privacy, access controls, abuse protection, quotas and data deletion are required before public launch.
+## Security
+Never commit API keys, Neon credentials, or Supabase service-role keys. Keep provider and storage secrets in backend environment variables only. Uploaded files may contain personal information; use only a private bucket and grant students access only to their own objects.
