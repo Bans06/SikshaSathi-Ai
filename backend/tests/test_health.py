@@ -187,3 +187,18 @@ def test_study_quiz_rejects_more_than_50_questions():
 def test_study_flashcards_keep_their_15_card_limit():
     response = client.post("/api/v1/study/generate", json={"tool": "flashcards", "material": "This is enough study material to generate revision flashcards.", "count": 30})
     assert response.status_code == 422
+
+
+def test_chat_rate_limit_returns_429():
+    import app.main as main
+    main.limiter.reset()
+    try:
+        responses = [
+            client.post("/api/v1/chat", json={"question": "Explain TCP", "language": "en"})
+            for _ in range(11)
+        ]
+        assert all(response.status_code == 200 for response in responses[:10])
+        assert responses[10].status_code == 429
+        assert "retry-after" in responses[10].headers
+    finally:
+        main.limiter.reset()
