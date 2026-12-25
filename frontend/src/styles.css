@@ -260,3 +260,32 @@ header{backdrop-filter:blur(14px);position:sticky;top:0;z-index:8}
 .library-file:hover{background:#faf9ff}
 @media(max-width:760px){header{height:64px;padding:0 16px}.content{padding:18px 15px 25px}.hero{min-height:190px;padding:23px 21px}.hero h1{font-size:24px}.hero-art{width:110px;opacity:.75}.hero p{max-width:440px;line-height:1.6}.asktools{flex-wrap:wrap;gap:6px}.asktools button,.asktools label{font-size:11px}.askinput textarea{font-size:14px}.markdown-answer{font-size:14px}.message{padding:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Student-first dashboard refinement: study-focused, calm and welcoming */
+.student-focus{background:linear-gradient(145deg,#f4f2ff,#fbfaff);border:1px solid #e6e2ff;padding:16px;border-radius:15px;margin-bottom:18px}
+.focus-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#e9e5ff;color:#7165df;margin-bottom:10px}
+.student-focus b{font-size:12px;color:#34314f}
+.student-focus p{font-size:11px;line-height:1.65;color:#73718c;margin:7px 0 12px}
+.student-focus button{display:flex;align-items:center;gap:5px;background:none;color:#675bd7;font-size:11px;font-weight:750;padding:0}
+.student-focus button:hover{color:#4f43bf}
+.hero{background:linear-gradient(115deg,#242947 0%,#393762 60%,#6559a7 100%);}
+.hero h1{max-width:740px}
+.hero p{max-width:650px;font-size:14px;line-height:1.75}
+.hero-tags{gap:12px;flex-wrap:wrap}
+.hero-tags span{background:#ffffff12;border:1px solid #ffffff17;border-radius:999px;padding:7px 10px}
+.ask-card{border:1px solid #e6eaf4}
+.asktop .ai-avatar{background:#eeeaff;color:#6d63df}
+.asktop small{font-size:11px;line-height:1.5}
+.section-head h2{font-size:20px;letter-spacing:-.4px}
+.section-head p{font-size:13px;line-height:1.6}
+.tool-category-head h3{font-size:19px}
+.tool-category .toolcard{min-height:190px;display:flex;flex-direction:column;align-items:flex-start}
+.tool-category .toolcard p{flex:1}
+.tool-category .toolcard button{margin-top:10px}
+.tool-category .toolcard:hover{transform:translateY(-2px);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.history-toggle,.history-item{border-radius:9px}
+.history-toggle{font-size:12px}
+.profile{background:#fff}
+@media(max-width:760px){.hero p{font-size:13px}.hero-tags span{font-size:9px}.student-focus{padding:14px}.tool-category .toolcard{min-height:185px}}
+@media(prefers-reduced-motion:reduce){.tool-category .toolcard:hover{transform:none}}
