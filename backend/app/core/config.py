@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     database_url: str = ""
     neon_auth_jwks_url: str = ""
     max_upload_mb: int = 20
-    max_document_chars: int = 24000
+    max_document_chars: int = 80000
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 settings = Settings()
