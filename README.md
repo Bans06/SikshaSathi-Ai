@@ -44,13 +44,14 @@ The app returns a clearly labelled demo response if live provider settings are m
 ## Authentication and database
 Configure frontend VITE_NEON_AUTH_URL and backend NEON_AUTH_JWKS_URL, NEON_AUTH_ISSUER, and DATABASE_URL. Neon Auth uses the auth branch's origin as the JWT issuer and audience; the backend validates the EdDSA signature, expiry, issuer, audience, and subject. NEON_AUTH_AUDIENCE defaults to NEON_AUTH_ISSUER when omitted. The PostgreSQL database must contain public.siksha_conversations, public.siksha_messages, and public.siksha_study_items tables with the columns used by the API. Keep credentials in the relevant provider's secret environment settings.
 
-## Optional private PDF storage
-To store original uploaded PDFs (not only extracted text), configure these backend variables:
-- SUPABASE_URL
-- SUPABASE_SERVICE_ROLE_KEY (server-side secret only)
-- SUPABASE_PDF_BUCKET=student-pdfs
+## Optional private PDF storage (Dropbox)
+To store original uploaded PDFs (not only extracted text), configure these backend Render environment variables:
+- `DROPBOX_APP_KEY`
+- `DROPBOX_APP_SECRET` (secret)
+- `DROPBOX_REFRESH_TOKEN` (secret; use OAuth offline access)
+- `DROPBOX_ROOT_FOLDER=/sikshasathi-project/student-pdfs`
 
-Create the bucket in Supabase Storage and keep it private. The API stores each object under the authenticated student's user ID and issues short-lived signed URLs only after checking ownership. If these settings are absent, PDF text extraction and study-history saving can still work, but original PDF download is unavailable.
+Use a Dropbox app with Full Dropbox access and the `files.content.write` and `files.content.read` scopes. The API creates a student-specific subfolder and stores each original PDF there. Authenticated download links are temporary, and the API checks the requested path belongs to the signed-in student's folder before download or deletion. Keep all Dropbox credentials in backend Render environment variables; never commit or expose them in frontend variables. If Dropbox credentials are absent, PDF text extraction and study-history saving can still work, but original PDF storage is unavailable.
 
 ## Run locally
 Backend:
@@ -76,7 +77,7 @@ Set VITE_API_URL=http://localhost:8000 and VITE_NEON_AUTH_URL for local frontend
 - POST /api/v1/chat — bilingual AI tutoring with optional document context.
 - POST /api/v1/study/generate — summaries, structured MCQ quizzes and flashcards.
 - POST /api/v1/documents/inspect — PDF text extraction and OCR.
-- POST /api/v1/library/pdfs — authenticated private original-PDF upload (Supabase required).
+- POST /api/v1/library/pdfs — authenticated private original-PDF upload (Dropbox required).
 - GET /api/v1/library/pdfs/signed-url?path=... — authenticated short-lived PDF download URL.
 - /api/v1/history/... — authenticated conversation and study-item history endpoints.
 
@@ -90,4 +91,4 @@ Set VITE_API_URL=http://localhost:8000 and VITE_NEON_AUTH_URL for local frontend
 - Before broad public launch, add durable rate limiting/usage quotas, privacy/data-retention controls, monitoring, and an independent security review.
 
 ## Security
-Never commit API keys, Neon credentials, or Supabase service-role keys. Keep provider and storage secrets in backend environment variables only. Uploaded files may contain personal information; use only a private bucket and grant students access only to their own objects.
+Never commit AI API keys, Neon credentials, or Dropbox app secrets/refresh tokens. Keep provider and storage secrets in backend environment variables only. Uploaded files may contain personal information; use only a private bucket and grant students access only to their own objects.
