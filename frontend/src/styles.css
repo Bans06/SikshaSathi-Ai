@@ -61,3 +61,45 @@ main{margin-left:278px}header{height:78px;padding:0 36px;background:#ffffffd9;ba
 
 /* Readability-first chat and navigation refinement */
 :root{font-size:16px;scroll-behavior:smooth}body{font-size:16px;color:#20253b}.sidebar{width:290px;padding:25px 20px}main{margin-left:290px}nav a{font-size:15px;min-height:48px}.side-new{font-size:14px;min-height:48px}header{height:76px}.content{max-width:1580px;padding:32px clamp(24px,3vw,48px)}.hero{padding:40px 44px}.hero h1{font-size:clamp(30px,2.5vw,40px)}.hero p{font-size:16px}.section-head h2{font-size:25px}.section-head p{font-size:15px}.ask-card{padding:28px}.asktop b{font-size:19px}.asktop small{font-size:14px}.askinput{padding:22px}.askinput textarea{font-size:18px;min-height:105px;line-height:1.65}.asktools button,.asktools label{font-size:14px;padding:12px 15px}.send{width:52px;height:52px}.chatlog{max-height:none;overflow:visible;display:flex;flex-direction:column;gap:20px;padding:8px 0}.message{font-size:16px;line-height:1.75;padding:22px 25px;border-radius:20px;max-width:100%}.message.you{align-self:flex-end;width:min(90%,900px);background:#f0edff;border-color:#e2dcff}.message.ai{align-self:stretch;width:100%;background:#fff;border-color:#e9ebf4;box-shadow:0 4px 18px #26335a06}.message b{font-size:15px;display:block;margin-bottom:12px}.markdown-answer{font-size:17px;line-height:1.9;color:#252b40}.markdown-answer p{margin:0 0 17px}.markdown-answer h1,.markdown-answer h2,.markdown-answer h3{font-size:22px;line-height:1.4;margin:25px 0 12px;color:#202641}.markdown-answer ul,.markdown-answer ol{padding-left:30px;margin:14px 0 20px}.markdown-answer li{margin:9px 0;padding-left:3px}.markdown-answer strong{color:#252b45}.markdown-answer blockquote{font-size:16px;padding:12px 17px;border-radius:0 12px 12px 0}.markdown-answer table{font-size:15px;margin:16px 0}.markdown-answer th,.markdown-answer td{padding:12px 15px}.markdown-answer pre{font-size:15px;line-height:1.7;padding:20px}.typing-indicator{font-size:14px;padding:17px 5px}.study-builder textarea{font-size:16px;line-height:1.8}.study-result{font-size:16px;line-height:1.85}.library-top h3,.stats-card h3{font-size:19px}.library-top p,.stats-card>p{font-size:14px}.toolcard h3{font-size:18px}.toolcard p{font-size:14px;line-height:1.8}.toolcard button{font-size:14px}.outline{font-size:14px}@media(max-width:1100px){.sidebar{width:270px}main{margin-left:270px}.content{padding:25px}.markdown-answer{font-size:16px}}@media(max-width:760px){.sidebar{width:min(86vw,320px);padding:22px 18px}main{margin-left:0}header{height:64px;padding:0 16px}.content{padding:17px 14px 25px}.hero{padding:25px 21px}.hero h1{font-size:27px}.hero p{font-size:14px}.section-head h2{font-size:21px}.section-head p{font-size:13px}.ask-card{padding:16px}.asktop b{font-size:16px}.asktop small{font-size:12px}.askinput{padding:15px}.askinput textarea{font-size:16px;min-height:90px}.asktools button,.asktools label{font-size:12px;padding:9px 11px}.chatlog{gap:14px;max-height:none;overflow:visible}.message{font-size:15px;padding:16px;border-radius:16px}.message.you{width:95%}.message.ai{width:100%}.message b{font-size:13px;margin-bottom:10px}.markdown-answer{font-size:16px;line-height:1.85}.markdown-answer p{margin-bottom:15px}.markdown-answer h1,.markdown-answer h2,.markdown-answer h3{font-size:19px;margin:21px 0 10px}.markdown-answer ul,.markdown-answer ol{padding-left:25px}.markdown-answer li{margin:8px 0}.markdown-answer th,.markdown-answer td{padding:9px 10px}.markdown-answer pre{font-size:13px;padding:14px}.study-builder textarea,.study-result{font-size:15px}.toolcard h3{font-size:15px}.toolcard p{font-size:12px;line-height:1.7}.toolcard button{font-size:12px}}@media(max-width:390px){.markdown-answer{font-size:15px}.message{padding:14px}.asktools button,.asktools label{font-size:11px}}
+
+
+/* Dedicated, distraction-free learning workspaces */
+.crumb button{background:transparent;color:#68718a;font:inherit;padding:6px 8px;border-radius:8px}
+.crumb button:hover{background:#f0efff;color:#675de2}
+.page-chat,.page-tool{min-height:calc(100vh - 76px);max-width:none}
+.page-chat>*{display:none!important}
+.page-chat>.ask-card{display:flex!important;flex-direction:column;min-height:calc(100vh - 125px);margin:0;border:0;border-radius:0;box-shadow:none;background:#f8f9fd;padding:22px clamp(18px,5vw,76px) 18px}
+.page-chat .asktop{width:min(100%,1100px);margin:0 auto 18px;padding:10px 0}
+.page-chat .askinput{width:min(100%,1100px);margin:auto auto 0;background:#fff;border:1px solid #dfe3ef;box-shadow:0 8px 30px #29365c0a;border-radius:18px;padding:18px 20px}
+.page-chat .askinput textarea{min-height:90px;font-size:17px;line-height:1.7}
+.page-chat .askbottom{gap:12px;flex-wrap:wrap}
+.page-chat .asktools{flex-wrap:wrap}
+.page-chat .chatlog{width:min(100%,1100px);margin:20px auto;flex:1;min-height:120px;overflow-y:auto;max-height:calc(100vh - 360px);padding:8px 8px 18px}
+.page-chat .message.ai{max-width:100%;padding:25px 30px}
+.page-chat .message.you{max-width:85%}
+.page-chat .markdown-answer{font-size:17px;line-height:1.9}
+.page-chat .typing-indicator,.page-chat>.notice{width:min(100%,1100px);margin:10px auto}
+.page-tool>*{display:none!important}
+.page-tool>.study-builder{display:block!important;max-width:1100px;margin:26px auto;padding:clamp(20px,4vw,42px);min-height:65vh}
+.page-tool .study-builder-head{align-items:center;margin-bottom:20px}
+.page-tool .study-builder-head h3{font-size:26px}
+.page-tool .study-builder textarea{min-height:240px;font-size:16px;line-height:1.8}
+.page-tool .study-result{font-size:16px;line-height:1.9;max-height:none}
+.timer-stat b{font-variant-numeric:tabular-nums;letter-spacing:1px}
+.timer-actions{display:flex;gap:7px;margin-top:8px}
+.timer-actions button{background:#f0efff;color:#675de2;border-radius:7px;padding:7px 9px;font-size:11px;font-weight:700}
+.timer-actions button:hover{background:#e6e2ff}
+@media(max-width:760px){
+ .page-chat,.page-tool{min-height:calc(100vh - 64px)}
+ .page-chat>.ask-card{min-height:calc(100dvh - 64px);padding:12px 12px 14px}
+ .page-chat .asktop{margin-bottom:5px}
+ .page-chat .chatlog{max-height:none;min-height:150px;margin:8px auto;gap:12px}
+ .page-chat .message.ai{padding:17px}
+ .page-chat .markdown-answer{font-size:15px;line-height:1.8}
+ .page-chat .askinput{padding:13px}
+ .page-chat .askinput textarea{font-size:16px;min-height:76px}
+ .page-chat .asktools button,.page-chat .asktools label{font-size:11px;padding:8px 9px}
+ .page-tool>.study-builder{margin:14px 0;padding:17px;min-height:calc(100dvh - 95px)}
+ .page-tool .study-builder-head h3{font-size:21px}
+ .page-tool .study-builder textarea{min-height:200px}
+}
