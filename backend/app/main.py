@@ -56,7 +56,7 @@ def api_info():
         "docs": "/docs",
         "features": ["chat", "study-tools", "pdf-text-extraction", "scanned-pdf-ocr", "student-history"],
         "ai_mode": "live" if settings.ai_provider.lower() != "demo" and settings.ai_api_key and settings.ai_model else "demo",
-        "private_pdf_storage": bool(settings.supabase_url and settings.supabase_service_role_key),
+        "private_pdf_storage": bool(settings.dropbox_app_key and settings.dropbox_app_secret and settings.dropbox_refresh_token),\n        "file_storage_provider": "dropbox",
     }
 
 def demo_answer(question: str, language: str) -> str:
@@ -317,8 +317,6 @@ Return exactly {payload.count} cards. Base every card only on the supplied mater
 @app.post("/api/v1/library/pdfs")
 @limiter.limit("5/minute")
 async def upload_pdf_to_library(request: Request, response: Response, file: UploadFile = File(...), user=Depends(current_user)):
-    if not settings.supabase_url or not settings.supabase_service_role_key:
-        raise HTTPException(status_code=503, detail="Private PDF storage is not configured. PDF text extraction is still available.")
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Please upload a PDF file.")
     data = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
@@ -326,64 +324,21 @@ async def upload_pdf_to_library(request: Request, response: Response, file: Uplo
         raise HTTPException(status_code=413, detail=f"File exceeds {settings.max_upload_mb} MB limit.")
     if not data.startswith(b"%PDF"):
         raise HTTPException(status_code=415, detail="The uploaded file is not a valid PDF.")
-    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", file.filename).strip("._") or "study-material.pdf"
-    storage_path = f"{user['id']}/{uuid.uuid4().hex}_{safe_name}"
-    url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_pdf_bucket}/{quote(storage_path, safe='/')}"
-    headers = {"apikey": settings.supabase_service_role_key, "Authorization": f"Bearer {settings.supabase_service_role_key}", "Content-Type": "application/pdf", "x-upsert": "false"}
-    try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            response = await client.post(url, content=data, headers=headers)
-            response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=502, detail="Private PDF storage rejected the upload. Check the configured private bucket and storage permissions.") from exc
-    except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="Could not reach private PDF storage. Please try again.") from exc
-    return {"stored": True, "filename": file.filename, "storage_path": storage_path, "size_bytes": len(data), "bucket": settings.supabase_pdf_bucket}
+    from app.core.storage import upload_student_pdf
+    return await upload_student_pdf(user["id"], file.filename, data)
 
 
 @app.get("/api/v1/library/pdfs/signed-url")
 async def get_pdf_signed_url(path: str, user=Depends(current_user)):
-    if not settings.supabase_url or not settings.supabase_service_role_key:
-        raise HTTPException(status_code=503, detail="Private PDF storage is not configured.")
-    if not path.startswith(f"{user['id']}/") or ".." in path or "\\\\" in path:
-        raise HTTPException(status_code=403, detail="You can only access PDFs saved in your own library.")
-    url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/sign/{settings.supabase_pdf_bucket}/{quote(path, safe='/')}"
-    headers = {"apikey": settings.supabase_service_role_key, "Authorization": f"Bearer {settings.supabase_service_role_key}"}
-    try:
-        async with httpx.AsyncClient(timeout=20) as client:
-            response = await client.post(url, json={"expiresIn": 300}, headers=headers)
-            response.raise_for_status()
-            signed = response.json().get("signedURL")
-            if not signed:
-                raise ValueError("Storage did not return a signed URL")
-            if signed.startswith("http://") or signed.startswith("https://"):
-                signed_url = signed
-            else:
-                signed_url = settings.supabase_url.rstrip("/") + "/storage/v1" + (signed if signed.startswith("/") else "/" + signed)
-            return {"signed_url": signed_url, "expires_in": 300}
-    except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=404, detail="The original PDF could not be found in your private library.") from exc
-    except (httpx.HTTPError, ValueError) as exc:
-        raise HTTPException(status_code=502, detail="Could not create a secure PDF download link.") from exc
+    from app.core.storage import create_pdf_download_link
+    return await create_pdf_download_link(user["id"], path)
 
 
 @app.delete("/api/v1/library/pdfs")
 async def delete_pdf_from_library(path: str, user=Depends(current_user)):
-    if not path.startswith(f"{user['id']}/") or ".." in path or "\\\\" in path:
-        raise HTTPException(status_code=403, detail="You can only delete PDFs saved in your own library.")
-    if not settings.supabase_url or not settings.supabase_service_role_key:
-        raise HTTPException(status_code=503, detail="Private PDF storage is not configured.")
-    url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{settings.supabase_pdf_bucket}"
-    headers = {"apikey": settings.supabase_service_role_key, "Authorization": f"Bearer {settings.supabase_service_role_key}"}
-    try:
-        async with httpx.AsyncClient(timeout=20) as client:
-            response = await client.delete(url, json={"prefixes": [path]}, headers=headers)
-            response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=502, detail="Private PDF storage could not delete this file.") from exc
-    except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="Could not reach private PDF storage. Please try again.") from exc
-    return {"deleted": True}
+    from app.core.storage import delete_student_pdf
+    await delete_student_pdf(user["id"], path)
+    return {"deleted": True, "provider": "dropbox"}
 
 
 @app.post("/api/v1/documents/inspect")
