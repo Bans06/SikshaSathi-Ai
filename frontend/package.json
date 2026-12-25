@@ -19,7 +19,8 @@
     "remark-gfm": "latest",
     "remark-math": "latest",
     "rehype-katex": "latest",
-    "katex": "latest"
+    "katex": "latest",
+    "@neon/auth": "latest"
   },
   "devDependencies": {
     "@types/react": "latest",
