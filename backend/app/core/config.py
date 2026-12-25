@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     ai_base_url: str = "https://api.openai.com/v1"
     ai_timeout_seconds: float = 45
     database_url: str = ""
+    neon_auth_jwks_url: str = ""
     max_upload_mb: int = 20
     max_document_chars: int = 24000
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

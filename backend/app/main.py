@@ -5,6 +5,11 @@ import httpx
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from fastapi import Request, Depends
+import psycopg
+from psycopg.rows import dict_row
+from jwt import PyJWKClient, decode as jwt_decode
+from functools import lru_cache
 from app.core.config import settings
 
 app = FastAPI(title="SikshaSathi AI API", version="0.2.0", description="Bilingual AI study companion API")
@@ -24,6 +29,7 @@ class StudyToolRequest(BaseModel):
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=8000)
+    conversation_id: str | None = None
     language: str = Field(default="en", pattern="^(en|ne)$")
     document_text: str | None = Field(default=None, max_length=24000)
 
@@ -45,11 +51,97 @@ def demo_answer(question: str, language: str) -> str:
         return f"नमस्ते! ज्ञानसाथी अहिले डेमो मोडमा छ। वास्तविक AI उत्तरका लागि AI_PROVIDER, AI_API_KEY र AI_MODEL सेट गर्नुहोस्।\n\nतपाईंको प्रश्न: {question}"
     return f"Hi! SikshaSathi AI is running in demo mode. Configure AI_PROVIDER, AI_API_KEY and AI_MODEL for live model answers.\n\nYour question: {question}"
 
+
+
+def db():
+    if not settings.database_url:
+        raise HTTPException(status_code=503, detail="Study history database is not configured.")
+    return psycopg.connect(settings.database_url, row_factory=dict_row)
+
+@lru_cache(maxsize=1)
+def jwks_client():
+    if not settings.neon_auth_jwks_url:
+        raise HTTPException(status_code=503, detail="Authentication verification is not configured.")
+    return PyJWKClient(settings.neon_auth_jwks_url)
+
+def current_user(request: Request):
+    auth = request.headers.get("authorization", "")
+    if not auth.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Please sign in to save and access your study history.")
+    token = auth.split(" ", 1)[1].strip()
+    try:
+        signing_key = jwks_client().get_signing_key_from_jwt(token).key
+        claims = jwt_decode(token, signing_key, algorithms=["EdDSA", "ES256", "RS256"], options={"verify_aud": False, "verify_iss": False})
+        user_id = claims.get("sub")
+        if not user_id:
+            raise ValueError("Missing user identity")
+        return {"id": str(user_id), "email": claims.get("email", "")}
+    except Exception:
+        raise HTTPException(status_code=401, detail="Your sign-in session is invalid or expired. Please sign in again.")
+
+@app.get("/api/v1/history/conversations")
+def list_conversations(user=Depends(current_user)):
+    with db() as conn:
+        rows=conn.execute("SELECT id,title,created_at,updated_at FROM public.siksha_conversations WHERE user_id=%s ORDER BY updated_at DESC LIMIT 100",(user["id"],)).fetchall()
+    return {"items":[dict(r) for r in rows]}
+
+@app.post("/api/v1/history/conversations")
+def create_conversation(payload: dict, user=Depends(current_user)):
+    title=(str(payload.get("title") or "New study chat").strip()[:140] or "New study chat")
+    with db() as conn:
+        row=conn.execute("INSERT INTO public.siksha_conversations(user_id,title) VALUES(%s,%s) RETURNING id,title,created_at,updated_at",(user["id"],title)).fetchone()
+    return dict(row)
+
+@app.get("/api/v1/history/conversations/{conversation_id}/messages")
+def get_conversation_messages(conversation_id: str, user=Depends(current_user)):
+    with db() as conn:
+        own=conn.execute("SELECT id FROM public.siksha_conversations WHERE id=%s AND user_id=%s",(conversation_id,user["id"])).fetchone()
+        if not own: raise HTTPException(status_code=404,detail="Study chat not found.")
+        rows=conn.execute("SELECT role,content,created_at FROM public.siksha_messages WHERE conversation_id=%s AND user_id=%s ORDER BY created_at",(conversation_id,user["id"])).fetchall()
+    return {"items":[dict(r) for r in rows]}
+
+@app.delete("/api/v1/history/conversations/{conversation_id}")
+def delete_conversation(conversation_id: str, user=Depends(current_user)):
+    with db() as conn:
+        result=conn.execute("DELETE FROM public.siksha_conversations WHERE id=%s AND user_id=%s RETURNING id",(conversation_id,user["id"])).fetchone()
+    if not result: raise HTTPException(status_code=404,detail="Study chat not found.")
+    return {"deleted":True}
+
+@app.get("/api/v1/history/study-items")
+def list_study_items(user=Depends(current_user)):
+    with db() as conn:
+        rows=conn.execute("SELECT id,item_type,title,content,created_at FROM public.siksha_study_items WHERE user_id=%s ORDER BY created_at DESC LIMIT 100",(user["id"],)).fetchall()
+    return {"items":[dict(r) for r in rows]}
+
+@app.post("/api/v1/history/study-items")
+def save_study_item(payload: dict, user=Depends(current_user)):
+    item_type=str(payload.get("item_type") or "notes")
+    if item_type not in ("summary","quiz","flashcards","notes","pdf"): raise HTTPException(status_code=422,detail="Invalid study item type.")
+    title=(str(payload.get("title") or "Saved study material").strip()[:160] or "Saved study material")
+    content=str(payload.get("content") or "")[:100000]
+    if not content: raise HTTPException(status_code=422,detail="Study content is empty.")
+    with db() as conn:
+        row=conn.execute("INSERT INTO public.siksha_study_items(user_id,item_type,title,content) VALUES(%s,%s,%s,%s) RETURNING id,item_type,title,content,created_at",(user["id"],item_type,title,content)).fetchone()
+    return dict(row)
+
+@app.delete("/api/v1/history/study-items/{item_id}")
+def delete_study_item(item_id: str, user=Depends(current_user)):
+    with db() as conn:
+        result=conn.execute("DELETE FROM public.siksha_study_items WHERE id=%s AND user_id=%s RETURNING id",(item_id,user["id"])).fetchone()
+    if not result: raise HTTPException(status_code=404,detail="Saved study item not found.")
+    return {"deleted":True}
+
 @app.post("/api/v1/chat")
-async def chat(request: ChatRequest):
+async def chat(request: ChatRequest, user=Depends(current_user)):
     if settings.ai_provider.lower() == "demo" or not settings.ai_api_key or not settings.ai_model:
         return {"answer": demo_answer(request.question, request.language), "sources": [], "mode": "demo", "disclaimer": "Demo response, not generated by a language model."}
 
+    if request.conversation_id:
+        with db() as conn:
+            owned=conn.execute("SELECT id FROM public.siksha_conversations WHERE id=%s AND user_id=%s",(request.conversation_id,user["id"])).fetchone()
+            if not owned: raise HTTPException(status_code=404,detail="Study chat not found.")
+            conn.execute("INSERT INTO public.siksha_messages(conversation_id,user_id,role,content) VALUES(%s,%s,'user',%s)",(request.conversation_id,user["id"],request.question))
+            conn.execute("UPDATE public.siksha_conversations SET updated_at=now() WHERE id=%s",(request.conversation_id,))
     system_prompt = (
         "You are GyanSathi (ज्ञानसाथी), the friendly, accurate AI study tutor inside SikshaSathi AI. "
         "Explain concepts clearly, use examples and structured steps, and avoid inventing facts. "
@@ -84,6 +176,10 @@ async def chat(request: ChatRequest):
             answer = data["choices"][0]["message"]["content"]
             if not isinstance(answer, str) or not answer.strip():
                 raise ValueError("Provider returned an empty answer")
+            if request.conversation_id:
+                with db() as conn:
+                    conn.execute("INSERT INTO public.siksha_messages(conversation_id,user_id,role,content) VALUES(%s,%s,'assistant',%s)",(request.conversation_id,user["id"],answer.strip()))
+                    conn.execute("UPDATE public.siksha_conversations SET updated_at=now() WHERE id=%s",(request.conversation_id,))
             return {"answer": answer.strip(), "sources": [], "mode": "live", "provider": settings.ai_provider, "model": settings.ai_model}
     except httpx.TimeoutException as exc:
         raise HTTPException(status_code=504, detail="The AI provider took too long. Please try again.") from exc
