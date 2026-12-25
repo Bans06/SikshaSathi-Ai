@@ -60,6 +60,13 @@ async def upload_student_pdf(user_id: str, filename: str, data: bytes) -> dict:
         headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
         try:
             # Create the private app folder and the current student's isolated folder.
+            root_response = await client.post(
+                "https://api.dropboxapi.com/2/files/create_folder_v2",
+                headers=headers,
+                json={"path": root, "autorename": False},
+            )
+            if root_response.status_code not in (200, 409):
+                root_response.raise_for_status()
             folder_response = await client.post(
                 "https://api.dropboxapi.com/2/files/create_folder_v2",
                 headers=headers,
